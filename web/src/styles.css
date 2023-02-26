@@ -1,0 +1,50 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  color: #1c1c1e;
+  background: #fafaf8;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+h1 {
+  font-size: 1.25rem;
+  margin: 0 0 1.5rem;
+}
+
+.ask {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ask textarea {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #c9c9c4;
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.ask button {
+  justify-self: end;
+  font: inherit;
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 6px;
+  background: #2b4c7e;
+  color: #fff;
+  cursor: pointer;
+}
+
+.ask button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

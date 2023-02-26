@@ -1,0 +1,9 @@
+{
+  "name": "notes-chat",
+  "private": true,
+  "workspaces": ["web"],
+  "scripts": {
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w web"
+  }
+}
