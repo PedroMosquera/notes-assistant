@@ -64,3 +64,18 @@ test("a provider failure returns 502 and does not leak the provider message", as
     }
   );
 });
+
+test("rejects questions longer than 2000 characters", async () => {
+  let calls = 0;
+  await withServer(
+    async () => {
+      calls += 1;
+      return "x";
+    },
+    async (post) => {
+      assert.equal((await post({ question: "a".repeat(2001) })).status, 400);
+      assert.equal((await post({ question: "a".repeat(2000) })).status, 200);
+    }
+  );
+  assert.equal(calls, 1);
+});

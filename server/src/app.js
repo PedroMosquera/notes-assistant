@@ -1,5 +1,7 @@
 import express from "express";
 
+const MAX_QUESTION_LENGTH = 2000;
+
 export function createApp({ ask }) {
   const app = express();
   app.use(express.json({ limit: "16kb" }));
@@ -8,6 +10,9 @@ export function createApp({ ask }) {
     const question = req.body?.question;
     if (typeof question !== "string" || !question.trim()) {
       return res.status(400).json({ error: "Question is required." });
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      return res.status(400).json({ error: "Question is too long." });
     }
     try {
       const answer = await ask(question.trim());
