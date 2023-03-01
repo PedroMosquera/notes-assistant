@@ -53,3 +53,19 @@ h1 {
   margin-top: 1.5rem;
   white-space: pre-wrap;
 }
+
+.error {
+  margin-top: 1.5rem;
+  color: #9b2c2c;
+}
+
+.error button {
+  font: inherit;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid #9b2c2c;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
