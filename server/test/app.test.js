@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createApp } from "../src/app.js";
+
+async function withServer(ask, fn) {
+  const server = createApp({ ask }).listen(0);
+  const url = `http://localhost:${server.address().port}/api/ask`;
+  const post = async (body) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, text: await res.text() };
+  };
+  try {
+    await fn(post);
+  } finally {
+    server.close();
+  }
+}
+
+test("passes the trimmed question to the model and returns the answer", async () => {
+  const seen = [];
+  await withServer(
+    async (q) => {
+      seen.push(q);
+      return "42";
+    },
+    async (post) => {
+      const res = await post({ question: "  what is 6 x 7?  " });
+      assert.equal(res.status, 200);
+      assert.deepEqual(JSON.parse(res.text), { answer: "42" });
+    }
+  );
+  assert.deepEqual(seen, ["what is 6 x 7?"]);
+});
+
+test("rejects missing, blank and non-string questions without calling the model", async () => {
+  let calls = 0;
+  await withServer(
+    async () => {
+      calls += 1;
+      return "x";
+    },
+    async (post) => {
+      for (const body of [{}, { question: "   " }, { question: 7 }]) {
+        assert.equal((await post(body)).status, 400);
+      }
+    }
+  );
+  assert.equal(calls, 0);
+});
+
+test("a provider failure returns 502 and does not leak the provider message", async () => {
+  await withServer(
+    async () => {
+      throw new Error("Incorrect API key provided: sk-secret-123");
+    },
+    async (post) => {
+      const res = await post({ question: "hi" });
+      assert.equal(res.status, 502);
+      assert.ok(!res.text.includes("sk-secret-123"));
+    }
+  );
+});
