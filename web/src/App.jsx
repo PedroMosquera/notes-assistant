@@ -34,6 +34,7 @@ export default function App() {
         <textarea
           id="question"
           rows={3}
+          maxLength={2000}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
