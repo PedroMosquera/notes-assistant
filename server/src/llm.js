@@ -1,13 +1,23 @@
-import { OpenAI } from "langchain/llms";
+import { ChatOpenAI } from "langchain/chat_models";
+import { HumanChatMessage, SystemChatMessage } from "langchain/schema";
 
-const model = new OpenAI({
-  modelName: "text-davinci-003",
-  temperature: 0.2,
-  maxTokens: 512,
-});
+let model;
+
+// ChatOpenAI throws in its constructor when no key is set. Building it on
+// first use keeps the server startable and turns a missing key into a 502.
+function getModel() {
+  model ??= new ChatOpenAI({
+    modelName: "gpt-3.5-turbo",
+    temperature: 0.2,
+    maxTokens: 512,
+  });
+  return model;
+}
 
 export async function askModel(question) {
-  const prompt = `You are a helpful assistant. Answer briefly.\n\nQuestion: ${question}\nAnswer:`;
-  const answer = await model.call(prompt);
-  return answer.trim();
+  const reply = await getModel().call([
+    new SystemChatMessage("You are a helpful assistant. Answer briefly."),
+    new HumanChatMessage(question),
+  ]);
+  return reply.text.trim();
 }
