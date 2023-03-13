@@ -18,7 +18,7 @@ export function createApp({ ask }) {
       const answer = await ask(question.trim());
       res.json({ answer });
     } catch (err) {
-      console.error("model call failed:", err.message);
+      console.error("model call failed:", err.name, err.response?.status ?? "");
       res.status(502).json({ error: "The model request failed. Try again." });
     }
   });

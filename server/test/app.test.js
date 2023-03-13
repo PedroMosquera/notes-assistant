@@ -79,3 +79,20 @@ test("rejects questions longer than 2000 characters", async () => {
   );
   assert.equal(calls, 1);
 });
+
+test("logs the error type and status of a provider failure, not its message", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  await withServer(
+    async () => {
+      const err = new Error("Incorrect API key provided: sk-secret-123");
+      err.response = { status: 401 };
+      throw err;
+    },
+    async (post) => {
+      assert.equal((await post({ question: "hi" })).status, 502);
+    }
+  );
+  const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
+  assert.ok(!line.includes("sk-secret-123"));
+  assert.match(line, /401/);
+});
