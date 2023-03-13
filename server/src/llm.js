@@ -14,8 +14,8 @@ function getModel() {
   return model;
 }
 
-export async function askModel(question) {
-  const reply = await getModel().call([
+export async function askModel(question, chat = getModel()) {
+  const reply = await chat.call([
     new SystemChatMessage("You are a helpful assistant. Answer briefly."),
     new HumanChatMessage(question),
   ]);
