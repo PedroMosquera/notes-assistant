@@ -1,4 +1,5 @@
 import express from "express";
+import { parseMessages } from "./messages.js";
 
 const MAX_QUESTION_LENGTH = 2000;
 
@@ -24,13 +25,8 @@ export function createApp({ ask, chat }) {
   });
 
   app.post("/api/chat", async (req, res) => {
-    const messages = req.body?.messages;
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: "Messages are required." });
-    }
-    if (messages[messages.length - 1].role !== "user") {
-      return res.status(400).json({ error: "The last message must be from the user." });
-    }
+    const { messages, error } = parseMessages(req.body?.messages);
+    if (error) return res.status(400).json({ error });
     try {
       res.json({ reply: await chat(messages) });
     } catch (err) {
