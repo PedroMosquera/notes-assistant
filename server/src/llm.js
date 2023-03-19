@@ -1,5 +1,11 @@
 import { ChatOpenAI } from "langchain/chat_models";
-import { HumanChatMessage, SystemChatMessage } from "langchain/schema";
+import {
+  AIChatMessage,
+  HumanChatMessage,
+  SystemChatMessage,
+} from "langchain/schema";
+
+const SYSTEM_PROMPT = "You are a helpful assistant. Answer briefly.";
 
 let model;
 
@@ -16,8 +22,20 @@ function getModel() {
 
 export async function askModel(question, chat = getModel()) {
   const reply = await chat.call([
-    new SystemChatMessage("You are a helpful assistant. Answer briefly."),
+    new SystemChatMessage(SYSTEM_PROMPT),
     new HumanChatMessage(question),
+  ]);
+  return reply.text.trim();
+}
+
+export async function chatModel(messages, chat = getModel()) {
+  const reply = await chat.call([
+    new SystemChatMessage(SYSTEM_PROMPT),
+    ...messages.map((m) =>
+      m.role === "user"
+        ? new HumanChatMessage(m.content)
+        : new AIChatMessage(m.content)
+    ),
   ]);
   return reply.text.trim();
 }

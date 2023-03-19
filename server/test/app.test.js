@@ -96,3 +96,42 @@ test("logs the error type and status of a provider failure, not its message", as
   assert.ok(!line.includes("sk-secret-123"));
   assert.match(line, /401/);
 });
+
+async function withChatServer(chat, fn) {
+  const server = createApp({ chat }).listen(0);
+  const url = `http://localhost:${server.address().port}/api/chat`;
+  const post = async (body) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, text: await res.text() };
+  };
+  try {
+    await fn(post);
+  } finally {
+    server.close();
+  }
+}
+
+test("chat passes the whole message list to the model and returns the reply", async () => {
+  const seen = [];
+  const messages = [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: "hello" },
+    { role: "user", content: "and again?" },
+  ];
+  await withChatServer(
+    async (m) => {
+      seen.push(m);
+      return "sure";
+    },
+    async (post) => {
+      const res = await post({ messages });
+      assert.equal(res.status, 200);
+      assert.deepEqual(JSON.parse(res.text), { reply: "sure" });
+    }
+  );
+  assert.deepEqual(seen, [messages]);
+});
