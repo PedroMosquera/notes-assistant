@@ -1,4 +1,7 @@
 const ROLES = new Set(["user", "assistant"]);
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_TOTAL_LENGTH = 12000;
 
 // Returns { messages } with only role and trimmed content kept, or { error }.
 // The system prompt is the server's, so a client cannot supply a system role.
@@ -6,7 +9,11 @@ export function parseMessages(input) {
   if (!Array.isArray(input) || input.length === 0) {
     return { error: "Messages are required." };
   }
+  if (input.length > MAX_MESSAGES) {
+    return { error: "The conversation is too long." };
+  }
   const messages = [];
+  let total = 0;
   for (const m of input) {
     if (
       !m ||
@@ -16,7 +23,12 @@ export function parseMessages(input) {
     ) {
       return { error: "Each message needs a user or assistant role and text." };
     }
-    messages.push({ role: m.role, content: m.content.trim() });
+    const content = m.content.trim();
+    total += content.length;
+    if (content.length > MAX_MESSAGE_LENGTH || total > MAX_TOTAL_LENGTH) {
+      return { error: "The conversation is too long." };
+    }
+    messages.push({ role: m.role, content });
   }
   if (messages[messages.length - 1].role !== "user") {
     return { error: "The last message must be from the user." };

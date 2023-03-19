@@ -174,3 +174,22 @@ test("chat forwards only role and trimmed content of each message", async () => 
   );
   assert.deepEqual(seen, [[{ role: "user", content: "hi" }]]);
 });
+
+test("chat enforces limits on message count, message length and total length", async () => {
+  let calls = 0;
+  await withChatServer(
+    async () => {
+      calls += 1;
+      return "x";
+    },
+    async (post) => {
+      const turn = (i, content = "hi") => ({ role: i % 2 ? "assistant" : "user", content });
+      const thread = (n, content) => Array.from({ length: n }, (_, i) => turn(i, content));
+      assert.equal((await post({ messages: thread(21, "hi") })).status, 400);
+      assert.equal((await post({ messages: thread(19, "hi") })).status, 200);
+      assert.equal((await post({ messages: [{ role: "user", content: "a".repeat(2001) }] })).status, 400);
+      assert.equal((await post({ messages: thread(9, "a".repeat(1500)) })).status, 400);
+    }
+  );
+  assert.equal(calls, 1);
+});
