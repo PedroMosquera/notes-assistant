@@ -49,9 +49,30 @@ h1 {
   cursor: default;
 }
 
-.answer {
-  margin-top: 1.5rem;
+.thread {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.message {
+  max-width: 85%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
   white-space: pre-wrap;
+}
+
+.message.user {
+  justify-self: end;
+  background: #2b4c7e;
+  color: #fff;
+}
+
+.message.assistant {
+  justify-self: start;
+  background: #ecece7;
 }
 
 .error {
