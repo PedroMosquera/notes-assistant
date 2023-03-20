@@ -1,24 +1,23 @@
 import { useState } from "react";
 
 export default function App() {
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
 
-  async function submit(e) {
-    e?.preventDefault();
+  async function send(history) {
     setStatus("loading");
     setError("");
     try {
-      const res = await fetch("/api/ask", {
+      const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ messages: history }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Request failed.");
-      setAnswer(data.answer);
+      setMessages([...history, { role: "assistant", content: data.reply }]);
       setStatus("idle");
     } catch (err) {
       setError(err.message);
@@ -26,28 +25,42 @@ export default function App() {
     }
   }
 
+  function submit(e) {
+    e.preventDefault();
+    const history = [...messages, { role: "user", content: draft.trim() }];
+    setMessages(history);
+    setDraft("");
+    send(history);
+  }
+
   return (
     <main className="app">
       <h1>Notes chat</h1>
+      <ol className="thread">
+        {messages.map((m, i) => (
+          <li key={i} className={`message ${m.role}`}>
+            {m.content}
+          </li>
+        ))}
+      </ol>
+      {status === "error" && (
+        <p className="error" role="alert">
+          {error} <button onClick={() => send(messages)}>Retry</button>
+        </p>
+      )}
       <form className="ask" onSubmit={submit}>
-        <label htmlFor="question">Question</label>
+        <label htmlFor="question">Message</label>
         <textarea
           id="question"
           rows={3}
           maxLength={2000}
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit" disabled={!question.trim() || status === "loading"}>
-          {status === "loading" ? "Asking..." : "Ask"}
+        <button type="submit" disabled={!draft.trim() || status === "loading"}>
+          {status === "loading" ? "Waiting..." : "Send"}
         </button>
       </form>
-      {status === "error" && (
-        <p className="error" role="alert">
-          {error} <button onClick={submit}>Retry</button>
-        </p>
-      )}
-      {answer && status !== "error" && <p className="answer">{answer}</p>}
     </main>
   );
 }
