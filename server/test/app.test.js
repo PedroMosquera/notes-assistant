@@ -193,3 +193,21 @@ test("chat enforces limits on message count, message length and total length", a
   );
   assert.equal(calls, 1);
 });
+
+test("concurrent conversations do not see each other's messages", async () => {
+  const seen = [];
+  await withChatServer(
+    async (m) => {
+      await new Promise((r) => setTimeout(r, 20));
+      seen.push(m.map((x) => x.content));
+      return "ok";
+    },
+    async (post) => {
+      await Promise.all([
+        post({ messages: [{ role: "user", content: "alpha" }] }),
+        post({ messages: [{ role: "user", content: "beta" }] }),
+      ]);
+    }
+  );
+  assert.deepEqual(seen.map((s) => s.join()).sort(), ["alpha", "beta"]);
+});
