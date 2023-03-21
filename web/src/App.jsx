@@ -27,6 +27,7 @@ export default function App() {
 
   function submit(e) {
     e.preventDefault();
+    if (!draft.trim() || status === "loading") return;
     const history = [...messages, { role: "user", content: draft.trim() }];
     setMessages(history);
     setDraft("");
@@ -56,6 +57,12 @@ export default function App() {
           maxLength={2000}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form.requestSubmit();
+            }
+          }}
         />
         <button type="submit" disabled={!draft.trim() || status === "loading"}>
           {status === "loading" ? "Waiting..." : "Send"}
