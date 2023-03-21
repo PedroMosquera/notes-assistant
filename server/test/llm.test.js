@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askModel } from "../src/llm.js";
+import { chatModel } from "../src/llm.js";
 
-test("sends one system message then the question, and trims the reply", async () => {
+test("sends the server's system message first, then the history in order, and trims the reply", async () => {
   let sent;
   const chat = {
     async call(messages) {
@@ -10,13 +10,22 @@ test("sends one system message then the question, and trims the reply", async ()
       return { text: "  four \n" };
     },
   };
-  const answer = await askModel("2 + 2?", chat);
-  assert.equal(answer, "four");
+  const reply = await chatModel(
+    [
+      { role: "user", content: "2 + 2?" },
+      { role: "assistant", content: "four" },
+      { role: "user", content: "and 3 + 3?" },
+    ],
+    chat
+  );
+  assert.equal(reply, "four");
   assert.deepEqual(
     sent.map((m) => [m.constructor.name, m.text]),
     [
       ["SystemChatMessage", "You are a helpful assistant. Answer briefly."],
       ["HumanChatMessage", "2 + 2?"],
+      ["AIChatMessage", "four"],
+      ["HumanChatMessage", "and 3 + 3?"],
     ]
   );
 });

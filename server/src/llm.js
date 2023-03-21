@@ -20,14 +20,6 @@ function getModel() {
   return model;
 }
 
-export async function askModel(question, chat = getModel()) {
-  const reply = await chat.call([
-    new SystemChatMessage(SYSTEM_PROMPT),
-    new HumanChatMessage(question),
-  ]);
-  return reply.text.trim();
-}
-
 export async function chatModel(messages, chat = getModel()) {
   const reply = await chat.call([
     new SystemChatMessage(SYSTEM_PROMPT),
