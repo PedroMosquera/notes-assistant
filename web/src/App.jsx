@@ -36,7 +36,22 @@ export default function App() {
 
   return (
     <main className="app">
-      <h1>Notes chat</h1>
+      <header className="bar">
+        <h1>Notes chat</h1>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setMessages([]);
+              setError("");
+              setStatus("idle");
+            }}
+          >
+            New conversation
+          </button>
+        )}
+      </header>
       <ol className="thread">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}`}>
