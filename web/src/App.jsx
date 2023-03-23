@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function App() {
   const [messages, setMessages] = useState([]);
@@ -6,6 +6,11 @@ export default function App() {
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const conversation = useRef(0);
+  const end = useRef(null);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages, status]);
 
   async function send(history) {
     const id = conversation.current;
@@ -69,6 +74,7 @@ export default function App() {
           {error} <button onClick={() => send(messages)}>Retry</button>
         </p>
       )}
+      <div ref={end} />
       <form className="ask" onSubmit={submit}>
         <label htmlFor="question">Message</label>
         <textarea
