@@ -40,6 +40,10 @@ h1 {
 .ask {
   display: grid;
   gap: 0.5rem;
+  position: sticky;
+  bottom: 0;
+  padding: 0.5rem 0 1rem;
+  background: #fafaf8;
 }
 
 .ask textarea {
@@ -106,4 +110,22 @@ h1 {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+@media (max-width: 40rem) {
+  .app {
+    padding: 1rem 0.75rem 0;
+  }
+
+  .message {
+    max-width: 92%;
+  }
+
+  .ask textarea {
+    font-size: 1rem;
+  }
+
+  .ask button {
+    min-height: 2.75rem;
+  }
 }
