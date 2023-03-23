@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const conversation = useRef(0);
 
   async function send(history) {
+    const id = conversation.current;
     setStatus("loading");
     setError("");
     try {
@@ -16,10 +18,12 @@ export default function App() {
         body: JSON.stringify({ messages: history }),
       });
       const data = await res.json();
+      if (id !== conversation.current) return;
       if (!res.ok) throw new Error(data.error || "Request failed.");
       setMessages([...history, { role: "assistant", content: data.reply }]);
       setStatus("idle");
     } catch (err) {
+      if (id !== conversation.current) return;
       setError(err.message);
       setStatus("error");
     }
@@ -43,6 +47,7 @@ export default function App() {
             type="button"
             className="link"
             onClick={() => {
+              conversation.current += 1;
               setMessages([]);
               setError("");
               setStatus("idle");
