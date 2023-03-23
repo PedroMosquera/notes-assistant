@@ -2,9 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 
-async function withServer(chat, fn) {
-  const server = createApp({ chat }).listen(0);
-  const url = `http://localhost:${server.address().port}/api/chat`;
+async function withServer(chat, fn, stream) {
+  const server = createApp({ chat, stream }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  const url = `${base}/api/chat`;
   const post = async (body) => {
     const res = await fetch(url, {
       method: "POST",
@@ -13,8 +14,24 @@ async function withServer(chat, fn) {
     });
     return { status: res.status, text: await res.text() };
   };
+  const postStream = async (body) => {
+    const res = await fetch(`${base}/api/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    const events = text
+      .split("\n\n")
+      .filter(Boolean)
+      .map((block) => {
+        const [event, data] = block.split("\n").map((l) => l.slice(l.indexOf(" ") + 1));
+        return { event, data: JSON.parse(data) };
+      });
+    return { status: res.status, type: res.headers.get("content-type"), text, events };
+  };
   try {
-    await fn(post);
+    await fn(post, postStream);
   } finally {
     server.close();
   }
@@ -141,4 +158,24 @@ test("logs the error type and status of a provider failure, not its message", as
   const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
   assert.ok(!line.includes("sk-secret-123"));
   assert.match(line, /401/);
+});
+
+test("streams tokens as server-sent events and ends with done", async () => {
+  await withServer(
+    null,
+    async (_post, postStream) => {
+      const res = await postStream({ messages: [user("hi")] });
+      assert.equal(res.status, 200);
+      assert.match(res.type, /text\/event-stream/);
+      assert.deepEqual(res.events, [
+        { event: "token", data: { token: "Hel" } },
+        { event: "token", data: { token: "lo" } },
+        { event: "done", data: {} },
+      ]);
+    },
+    async (_messages, onToken) => {
+      await onToken("Hel");
+      await onToken("lo");
+    }
+  );
 });

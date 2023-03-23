@@ -1,3 +1,4 @@
+import { CallbackManager } from "langchain/callbacks";
 import { ChatOpenAI } from "langchain/chat_models";
 import {
   AIChatMessage,
@@ -20,14 +21,34 @@ function getModel() {
   return model;
 }
 
-export async function chatModel(messages, chat = getModel()) {
-  const reply = await chat.call([
+function toChatMessages(messages) {
+  return [
     new SystemChatMessage(SYSTEM_PROMPT),
     ...messages.map((m) =>
       m.role === "user"
         ? new HumanChatMessage(m.content)
         : new AIChatMessage(m.content)
     ),
-  ]);
+  ];
+}
+
+export async function chatModel(messages, chat = getModel()) {
+  const reply = await chat.call(toChatMessages(messages));
   return reply.text.trim();
+}
+
+// The token callback is bound to the model instance, so each request gets its
+// own model. A shared one would send tokens to whichever handler was set last.
+export async function streamModel(messages, onToken, chat) {
+  chat ??= new ChatOpenAI({
+    modelName: "gpt-3.5-turbo",
+    temperature: 0.2,
+    maxTokens: 512,
+    streaming: true,
+    callbackManager: CallbackManager.fromHandlers({
+      alwaysVerbose: true,
+      handleLLMNewToken: async (token) => onToken(token),
+    }),
+  });
+  await chat.call(toChatMessages(messages));
 }
