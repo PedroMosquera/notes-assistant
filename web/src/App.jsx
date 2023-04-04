@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { readEvents } from "./stream.js";
 
 export default function App() {
   const [messages, setMessages] = useState([]);
@@ -16,19 +17,33 @@ export default function App() {
     const id = conversation.current;
     setStatus("loading");
     setError("");
+    setMessages([...history, { role: "assistant", content: "" }]);
     try {
-      const res = await fetch("/api/chat", {
+      const res = await fetch("/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history }),
       });
-      const data = await res.json();
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Request failed.");
+      }
+      for await (const { event, data } of readEvents(res.body)) {
+        if (id !== conversation.current) return;
+        if (event === "token") {
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            return [...prev.slice(0, -1), { ...last, content: last.content + data.token }];
+          });
+        } else if (event === "error") {
+          throw new Error(data.error);
+        }
+      }
       if (id !== conversation.current) return;
-      if (!res.ok) throw new Error(data.error || "Request failed.");
-      setMessages([...history, { role: "assistant", content: data.reply }]);
       setStatus("idle");
     } catch (err) {
       if (id !== conversation.current) return;
+      setMessages(history);
       setError(err.message);
       setStatus("error");
     }
