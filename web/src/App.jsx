@@ -8,6 +8,7 @@ export default function App() {
   const [error, setError] = useState("");
   const conversation = useRef(0);
   const end = useRef(null);
+  const controller = useRef(null);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -18,11 +19,13 @@ export default function App() {
     setStatus("loading");
     setError("");
     setMessages([...history, { role: "assistant", content: "" }]);
+    controller.current = new AbortController();
     try {
       const res = await fetch("/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history }),
+        signal: controller.current.signal,
       });
       if (!res.ok) {
         const data = await res.json();
@@ -43,6 +46,11 @@ export default function App() {
       setStatus("idle");
     } catch (err) {
       if (id !== conversation.current) return;
+      if (err.name === "AbortError") {
+        setMessages((prev) => (prev[prev.length - 1].content ? prev : history));
+        setStatus("idle");
+        return;
+      }
       setMessages(history);
       setError(err.message);
       setStatus("error");
@@ -68,6 +76,7 @@ export default function App() {
             className="link"
             onClick={() => {
               conversation.current += 1;
+              controller.current?.abort();
               setMessages([]);
               setError("");
               setStatus("idle");
@@ -105,9 +114,15 @@ export default function App() {
             }
           }}
         />
-        <button type="submit" disabled={!draft.trim() || status === "loading"}>
-          {status === "loading" ? "Waiting..." : "Send"}
-        </button>
+        {status === "loading" ? (
+          <button type="button" onClick={() => controller.current.abort()}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit" disabled={!draft.trim()}>
+            Send
+          </button>
+        )}
       </form>
     </main>
   );
