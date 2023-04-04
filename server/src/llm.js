@@ -39,16 +39,19 @@ export async function chatModel(messages, chat = getModel()) {
 
 // The token callback is bound to the model instance, so each request gets its
 // own model. A shared one would send tokens to whichever handler was set last.
-export async function streamModel(messages, onToken, chat) {
-  chat ??= new ChatOpenAI({
-    modelName: "gpt-3.5-turbo",
-    temperature: 0.2,
-    maxTokens: 512,
-    streaming: true,
-    callbackManager: CallbackManager.fromHandlers({
-      alwaysVerbose: true,
-      handleLLMNewToken: async (token) => onToken(token),
-    }),
-  });
+export async function streamModel(messages, onToken, { chat, configuration } = {}) {
+  chat ??= new ChatOpenAI(
+    {
+      modelName: "gpt-3.5-turbo",
+      temperature: 0.2,
+      maxTokens: 512,
+      streaming: true,
+      callbackManager: CallbackManager.fromHandlers({
+        alwaysVerbose: true,
+        handleLLMNewToken: async (token) => onToken(token),
+      }),
+    },
+    configuration
+  );
   await chat.call(toChatMessages(messages));
 }

@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { streamModel } from "../src/llm.js";
+
+process.env.OPENAI_API_KEY = "test-key";
+
+// Stands in for the OpenAI chat completions endpoint. It replies in server-sent
+// events with tokens derived from the last message, so a test can tell whose
+// tokens reached which caller.
+async function withFakeOpenAI(behaviour, fn) {
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => behaviour(JSON.parse(body), res));
+  });
+  await new Promise((r) => server.listen(0, r));
+  const configuration = { basePath: `http://localhost:${server.address().port}/v1` };
+  try {
+    await fn(configuration);
+  } finally {
+    server.closeAllConnections?.();
+    server.close();
+  }
+}
+
+const sse = (res, deltas) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  for (const d of deltas) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: d } }] })}\n\n`);
+};
+
+test("delivers each request's tokens only to its own caller", async () => {
+  await withFakeOpenAI(
+    async (body, res) => {
+      const last = body.messages.at(-1).content;
+      assert.equal(body.stream, true);
+      await new Promise((r) => setTimeout(r, last === "slow" ? 60 : 5));
+      sse(res, [`${last}-1`, `${last}-2`]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      const run = async (text) => {
+        const tokens = [];
+        await streamModel([{ role: "user", content: text }], (t) => tokens.push(t), { configuration });
+        return tokens;
+      };
+      const [slow, fast] = await Promise.all([run("slow"), run("fast")]);
+      assert.deepEqual(slow, ["slow-1", "slow-2"]);
+      assert.deepEqual(fast, ["fast-1", "fast-2"]);
+    }
+  );
+});
+
+test("rejects when the provider refuses the request", async () => {
+  await withFakeOpenAI(
+    (_body, res) => {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "Incorrect API key provided: sk-secret-123" } }));
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "hi" }], () => {}, { configuration })
+      );
+    }
+  );
+});
