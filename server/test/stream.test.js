@@ -64,3 +64,31 @@ test("rejects when the provider refuses the request", async () => {
     }
   );
 });
+
+test("sends the server's system message first, then the history in order", async () => {
+  let sent;
+  await withFakeOpenAI(
+    (body, res) => {
+      sent = body.messages.map((m) => [m.role, m.content]);
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel(
+        [
+          { role: "user", content: "2 + 2?" },
+          { role: "assistant", content: "four" },
+          { role: "user", content: "and 3 + 3?" },
+        ],
+        () => {},
+        { configuration }
+      );
+    }
+  );
+  assert.deepEqual(sent, [
+    ["system", "You are a helpful assistant. Answer briefly."],
+    ["user", "2 + 2?"],
+    ["assistant", "four"],
+    ["user", "and 3 + 3?"],
+  ]);
+});

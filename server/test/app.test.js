@@ -2,55 +2,65 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 
-async function withServer(chat, fn, stream) {
-  const server = createApp({ chat, stream }).listen(0);
-  const base = `http://localhost:${server.address().port}`;
-  const url = `${base}/api/chat`;
+async function withServer(stream, fn) {
+  const server = createApp({ stream }).listen(0);
+  const url = `http://localhost:${server.address().port}/api/chat`;
   const post = async (body) => {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    return { status: res.status, text: await res.text() };
-  };
-  const postStream = async (body) => {
-    const res = await fetch(`${base}/api/chat/stream`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
     const text = await res.text();
-    const events = text
-      .split("\n\n")
-      .filter(Boolean)
-      .map((block) => {
-        const [event, data] = block.split("\n").map((l) => l.slice(l.indexOf(" ") + 1));
-        return { event, data: JSON.parse(data) };
-      });
+    const events = res.headers.get("content-type")?.includes("text/event-stream")
+      ? text
+          .split("\n\n")
+          .filter(Boolean)
+          .map((block) => {
+            const [event, data] = block.split("\n").map((l) => l.slice(l.indexOf(" ") + 1));
+            return { event, data: JSON.parse(data) };
+          })
+      : [];
     return { status: res.status, type: res.headers.get("content-type"), text, events };
   };
   try {
-    await fn(post, postStream);
+    await fn(post);
   } finally {
     server.close();
   }
 }
 
 const user = (content) => ({ role: "user", content });
+const reply = (text) => async (_messages, onToken) => onToken(text);
 
-test("passes the whole message list to the model and returns the reply", async () => {
+test("streams tokens as server-sent events and ends with done", async () => {
+  await withServer(
+    async (_messages, onToken) => {
+      await onToken("Hel");
+      await onToken("lo");
+    },
+    async (post) => {
+      const res = await post({ messages: [user("hi")] });
+      assert.equal(res.status, 200);
+      assert.match(res.type, /text\/event-stream/);
+      assert.deepEqual(res.events, [
+        { event: "token", data: { token: "Hel" } },
+        { event: "token", data: { token: "lo" } },
+        { event: "done", data: {} },
+      ]);
+    }
+  );
+});
+
+test("passes the whole message list to the model", async () => {
   const seen = [];
   const messages = [user("hi"), { role: "assistant", content: "hello" }, user("and again?")];
   await withServer(
     async (m) => {
       seen.push(m);
-      return "sure";
     },
     async (post) => {
-      const res = await post({ messages });
-      assert.equal(res.status, 200);
-      assert.deepEqual(JSON.parse(res.text), { reply: "sure" });
+      assert.equal((await post({ messages })).status, 200);
     }
   );
   assert.deepEqual(seen, [messages]);
@@ -61,7 +71,6 @@ test("rejects malformed messages and client-supplied system messages", async () 
   await withServer(
     async () => {
       calls += 1;
-      return "x";
     },
     async (post) => {
       const bad = [
@@ -87,7 +96,6 @@ test("forwards only role and trimmed content of each message", async () => {
   await withServer(
     async (m) => {
       seen.push(m);
-      return "x";
     },
     async (post) => {
       await post({ messages: [{ role: "user", content: "  hi ", extra: "drop me" }] });
@@ -101,7 +109,6 @@ test("enforces limits on message count, message length and total length", async 
   await withServer(
     async () => {
       calls += 1;
-      return "x";
     },
     async (post) => {
       const thread = (n, content) =>
@@ -115,30 +122,50 @@ test("enforces limits on message count, message length and total length", async 
   assert.equal(calls, 1);
 });
 
-test("concurrent conversations do not see each other's messages", async () => {
-  const seen = [];
+test("concurrent conversations do not see each other's tokens", async () => {
   await withServer(
-    async (m) => {
-      await new Promise((r) => setTimeout(r, 20));
-      seen.push(m.map((x) => x.content));
-      return "ok";
+    async (m, onToken) => {
+      await new Promise((r) => setTimeout(r, m[0].content === "alpha" ? 40 : 5));
+      await onToken(m[0].content);
     },
     async (post) => {
-      await Promise.all([post({ messages: [user("alpha")] }), post({ messages: [user("beta")] })]);
+      const [a, b] = await Promise.all([
+        post({ messages: [user("alpha")] }),
+        post({ messages: [user("beta")] }),
+      ]);
+      assert.deepEqual(a.events[0], { event: "token", data: { token: "alpha" } });
+      assert.deepEqual(b.events[0], { event: "token", data: { token: "beta" } });
     }
   );
-  assert.deepEqual(seen.map((s) => s.join()).sort(), ["alpha", "beta"]);
 });
 
-test("a provider failure returns 502 and does not leak the provider message", async () => {
+test("a failure before any token sends an error event and does not leak the provider message", async () => {
   await withServer(
     async () => {
       throw new Error("Incorrect API key provided: sk-secret-123");
     },
     async (post) => {
       const res = await post({ messages: [user("hi")] });
-      assert.equal(res.status, 502);
+      assert.deepEqual(res.events, [
+        { event: "error", data: { error: "The model request failed. Try again." } },
+      ]);
       assert.ok(!res.text.includes("sk-secret-123"));
+    }
+  );
+});
+
+test("a failure after some tokens keeps them, sends an error event and no done event", async () => {
+  await withServer(
+    async (_m, onToken) => {
+      await onToken("par");
+      throw new Error("socket hang up");
+    },
+    async (post) => {
+      const res = await post({ messages: [user("hi")] });
+      assert.deepEqual(
+        res.events.map((e) => e.event),
+        ["token", "error"]
+      );
     }
   );
 });
@@ -152,30 +179,10 @@ test("logs the error type and status of a provider failure, not its message", as
       throw err;
     },
     async (post) => {
-      assert.equal((await post({ messages: [user("hi")] })).status, 502);
+      await post({ messages: [user("hi")] });
     }
   );
   const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
   assert.ok(!line.includes("sk-secret-123"));
   assert.match(line, /401/);
-});
-
-test("streams tokens as server-sent events and ends with done", async () => {
-  await withServer(
-    null,
-    async (_post, postStream) => {
-      const res = await postStream({ messages: [user("hi")] });
-      assert.equal(res.status, 200);
-      assert.match(res.type, /text\/event-stream/);
-      assert.deepEqual(res.events, [
-        { event: "token", data: { token: "Hel" } },
-        { event: "token", data: { token: "lo" } },
-        { event: "done", data: {} },
-      ]);
-    },
-    async (_messages, onToken) => {
-      await onToken("Hel");
-      await onToken("lo");
-    }
-  );
 });

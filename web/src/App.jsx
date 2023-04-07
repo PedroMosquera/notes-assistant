@@ -21,7 +21,7 @@ export default function App() {
     setMessages([...history, { role: "assistant", content: "" }]);
     controller.current = new AbortController();
     try {
-      const res = await fetch("/api/chat/stream", {
+      const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history }),
