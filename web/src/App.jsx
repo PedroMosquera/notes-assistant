@@ -51,7 +51,10 @@ export default function App() {
         setStatus("idle");
         return;
       }
-      setMessages(history);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        return last.content ? [...prev.slice(0, -1), { ...last, partial: true }] : history;
+      });
       setError(err.message);
       setStatus("error");
     }
@@ -88,14 +91,14 @@ export default function App() {
       </header>
       <ol className="thread">
         {messages.map((m, i) => (
-          <li key={i} className={`message ${m.role}`}>
+          <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
             {m.content}
           </li>
         ))}
       </ol>
       {status === "error" && (
         <p className="error" role="alert">
-          {error} <button onClick={() => send(messages)}>Retry</button>
+          {error} <button onClick={() => send(messages.filter((m) => !m.partial))}>Retry</button>
         </p>
       )}
       <div ref={end} />

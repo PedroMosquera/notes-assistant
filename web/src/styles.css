@@ -91,6 +91,10 @@ h1 {
   color: #fff;
 }
 
+.message.partial {
+  border: 1px dashed #9b2c2c;
+}
+
 .message.assistant {
   justify-self: start;
   background: #ecece7;
