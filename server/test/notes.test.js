@@ -30,3 +30,12 @@ test("reads markdown files recursively with sources relative to the folder", asy
     }
   );
 });
+
+test("does not follow symlinks out of the notes folder", async () => {
+  await withDir({ "outside/secret.md": "do not read", "notes/keep.md": "keep" }, async (root) => {
+    const dir = path.join(root, "notes");
+    await fs.symlink(path.join(root, "outside", "secret.md"), path.join(dir, "link.md"));
+    await fs.symlink(path.join(root, "outside"), path.join(dir, "linked-dir"));
+    assert.deepEqual(await loadNotes(dir), [{ source: "keep.md", text: "keep" }]);
+  });
+});

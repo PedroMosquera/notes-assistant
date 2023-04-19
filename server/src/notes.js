@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
+// Symlinks are skipped, so a link cannot pull in files from outside dir.
 // Returns [{ source, text }] for every markdown file under dir, with source
 // relative to dir and sorted so the result does not depend on directory order.
 export async function loadNotes(dir) {
@@ -8,7 +9,8 @@ export async function loadNotes(dir) {
   async function walk(current) {
     for (const name of await fs.readdir(current)) {
       const full = path.join(current, name);
-      const stat = await fs.stat(full);
+      const stat = await fs.lstat(full);
+      if (stat.isSymbolicLink()) continue;
       if (stat.isDirectory()) {
         await walk(full);
       } else if (name.endsWith(".md")) {
