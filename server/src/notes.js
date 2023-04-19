@@ -1,0 +1,24 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+
+// Returns [{ source, text }] for every markdown file under dir, with source
+// relative to dir and sorted so the result does not depend on directory order.
+export async function loadNotes(dir) {
+  const notes = [];
+  async function walk(current) {
+    for (const name of await fs.readdir(current)) {
+      const full = path.join(current, name);
+      const stat = await fs.stat(full);
+      if (stat.isDirectory()) {
+        await walk(full);
+      } else if (name.endsWith(".md")) {
+        notes.push({
+          source: path.relative(dir, full).split(path.sep).join("/"),
+          text: await fs.readFile(full, "utf8"),
+        });
+      }
+    }
+  }
+  await walk(dir);
+  return notes.sort((a, b) => a.source.localeCompare(b.source));
+}
