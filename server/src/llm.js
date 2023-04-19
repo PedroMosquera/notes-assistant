@@ -21,6 +21,8 @@ function toChatMessages(messages) {
 
 // The token callback is bound to the model instance, so each request gets its
 // own model. A shared one would send tokens to whichever handler was set last.
+// maxRetries is 0 because langchain retries every error, 401 included, with
+// backoff that keeps a bad key spinning for about a minute.
 export async function streamModel(messages, onToken, { chat, configuration } = {}) {
   chat ??= new ChatOpenAI(
     {
@@ -28,6 +30,7 @@ export async function streamModel(messages, onToken, { chat, configuration } = {
       temperature: 0.2,
       maxTokens: 512,
       streaming: true,
+      maxRetries: 0,
       callbackManager: CallbackManager.fromHandlers({
         alwaysVerbose: true,
         handleLLMNewToken: async (token) => onToken(token),

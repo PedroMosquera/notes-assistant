@@ -51,7 +51,7 @@ test("delivers each request's tokens only to its own caller", async () => {
   );
 });
 
-test("rejects when the provider refuses the request", async () => {
+test("rejects promptly when the provider refuses the request", { timeout: 5000 }, async () => {
   await withFakeOpenAI(
     (_body, res) => {
       res.writeHead(401, { "Content-Type": "application/json" });
