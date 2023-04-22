@@ -5,12 +5,11 @@ import {
   HumanChatMessage,
   SystemChatMessage,
 } from "langchain/schema";
+import { buildSystemPrompt } from "./prompt.js";
 
-const SYSTEM_PROMPT = "You are a helpful assistant. Answer briefly.";
-
-function toChatMessages(messages) {
+function toChatMessages(messages, notes) {
   return [
-    new SystemChatMessage(SYSTEM_PROMPT),
+    new SystemChatMessage(buildSystemPrompt(notes)),
     ...messages.map((m) =>
       m.role === "user"
         ? new HumanChatMessage(m.content)
@@ -23,7 +22,7 @@ function toChatMessages(messages) {
 // own model. A shared one would send tokens to whichever handler was set last.
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-export async function streamModel(messages, onToken, { chat, configuration } = {}) {
+export async function streamModel(messages, onToken, { notes, chat, configuration } = {}) {
   chat ??= new ChatOpenAI(
     {
       modelName: "gpt-3.5-turbo",
@@ -38,5 +37,5 @@ export async function streamModel(messages, onToken, { chat, configuration } = {
     },
     configuration
   );
-  await chat.call(toChatMessages(messages));
+  await chat.call(toChatMessages(messages, notes));
 }

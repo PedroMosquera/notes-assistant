@@ -92,3 +92,24 @@ test("sends the server's system message first, then the history in order", async
     ["user", "and 3 + 3?"],
   ]);
 });
+
+test("puts the retrieved notes in the system message, not in a user message", async () => {
+  let sent;
+  await withFakeOpenAI(
+    (body, res) => {
+      sent = body.messages.map((m) => [m.role, m.content]);
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "when do we fly?" }], () => {}, {
+        notes: [{ source: "lisbon-trip.md", text: "Flights: out on Friday 12 May." }],
+        configuration,
+      });
+    }
+  );
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0][0], "system");
+  assert.match(sent[0][1], /<note source="lisbon-trip.md">\nFlights: out on Friday 12 May\.\n<\/note>/);
+  assert.deepEqual(sent[1], ["user", "when do we fly?"]);
+});
