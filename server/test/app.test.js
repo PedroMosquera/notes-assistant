@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 
-async function withServer(stream, fn) {
-  const server = createApp({ stream }).listen(0);
+async function withServer(stream, fn, search) {
+  const server = createApp({ stream, search }).listen(0);
   const url = `http://localhost:${server.address().port}/api/chat`;
   const post = async (body) => {
     const res = await fetch(url, {
@@ -185,4 +185,60 @@ test("logs the error type and status of a provider failure, not its message", as
   const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
   assert.ok(!line.includes("sk-secret-123"));
   assert.match(line, /401/);
+});
+
+test("searches the notes with the question and sends the sources before the tokens", async () => {
+  const searched = [];
+  const hits = [
+    { source: "lisbon-trip.md", text: "Flights: out on Friday 12 May." },
+    { source: "lisbon-trip.md", text: "Bring a power adapter." },
+    { source: "reading.md", text: "Next: A Pattern Language." },
+  ];
+  let given;
+  await withServer(
+    async (_m, onToken, options) => {
+      given = options.notes;
+      await onToken("Friday");
+    },
+    async (post) => {
+      const res = await post({ messages: [user("When do we fly?")] });
+      assert.deepEqual(res.events, [
+        { event: "sources", data: { sources: ["lisbon-trip.md", "reading.md"] } },
+        { event: "token", data: { token: "Friday" } },
+        { event: "done", data: {} },
+      ]);
+    },
+    async (query) => {
+      searched.push(query);
+      return hits;
+    }
+  );
+  assert.deepEqual(searched, ["When do we fly?"]);
+  assert.deepEqual(given, hits);
+});
+
+test("without a search function it streams plain chat and sends no sources event", async () => {
+  await withServer(reply("hi"), async (post) => {
+    const res = await post({ messages: [user("hello")] });
+    assert.deepEqual(res.events.map((e) => e.event), ["token", "done"]);
+  });
+});
+
+test("a failing search degrades to plain chat instead of failing the request", async (t) => {
+  t.mock.method(console, "error", () => {});
+  let given;
+  await withServer(
+    async (_m, onToken, options) => {
+      given = options.notes;
+      await onToken("ok");
+    },
+    async (post) => {
+      const res = await post({ messages: [user("hello")] });
+      assert.deepEqual(res.events.map((e) => e.event), ["token", "done"]);
+    },
+    async () => {
+      throw new Error("embedding service down");
+    }
+  );
+  assert.deepEqual(given, []);
 });

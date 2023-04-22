@@ -24,6 +24,6 @@ if (process.env.NOTES_DIR) {
 }
 
 const port = process.env.PORT || 3001;
-createApp({ stream: streamModel }).listen(port, () => {
+createApp({ stream: streamModel, search: knowledge?.search }).listen(port, () => {
   console.log(`server listening on ${port}`);
 });

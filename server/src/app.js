@@ -1,13 +1,21 @@
 import express from "express";
 import { parseMessages } from "./messages.js";
 
-export function createApp({ stream }) {
+export function createApp({ stream, search }) {
   const app = express();
   app.use(express.json({ limit: "16kb" }));
 
   app.post("/api/chat", async (req, res) => {
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });
+    let notes = [];
+    if (search) {
+      try {
+        notes = await search(messages[messages.length - 1].content);
+      } catch (err) {
+        console.error("notes search failed:", err.name, err.response?.status ?? "");
+      }
+    }
     res.set({
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
@@ -18,7 +26,10 @@ export function createApp({ stream }) {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
     try {
-      await stream(messages, (token) => send("token", { token }));
+      if (notes.length > 0) {
+        send("sources", { sources: [...new Set(notes.map((n) => n.source))] });
+      }
+      await stream(messages, (token) => send("token", { token }), { notes });
       send("done", {});
     } catch (err) {
       console.error("model call failed:", err.name, err.response?.status ?? "");
