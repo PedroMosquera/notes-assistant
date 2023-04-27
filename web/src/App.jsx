@@ -38,6 +38,11 @@ export default function App() {
             const last = prev[prev.length - 1];
             return [...prev.slice(0, -1), { ...last, content: last.content + data.token }];
           });
+        } else if (event === "sources") {
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            return [...prev.slice(0, -1), { ...last, sources: data.sources }];
+          });
         } else if (event === "error") {
           throw new Error(data.error);
         }
