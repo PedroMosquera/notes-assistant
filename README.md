@@ -1,6 +1,6 @@
 # Notes chat
 
-A small chat app. You talk to an OpenAI model and the reply streams in as it is written. The conversation lives in the browser and is sent with each message. The goal is to grow it into a chat over your own markdown notes, with answers that name the note they came from.
+A small chat app. You talk to an OpenAI model and the reply streams in as it is written. With a notes folder set, each question is matched against your notes and the reply names the notes it used. The conversation lives in the browser and is sent with each message. The goal is to grow it into a chat over your own markdown notes, with answers that name the note they came from.
 
 This repository is a reconstruction. The commit dates follow a planned schedule using the tools and APIs available at each point in time. They are not the dates the work was done.
 
@@ -14,6 +14,8 @@ cp .env.example .env
 ```
 
 Put your OpenAI API key in `.env`. The key stays on the server and is never sent to the browser.
+
+To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks inside the folder are ignored.
 
 ## Run
 
@@ -34,4 +36,4 @@ Tests use a stubbed model or a local fake of the OpenAI endpoint and make no Ope
 
 ## API
 
-`POST /api/chat` takes `{ "messages": [{ "role": "user" | "assistant", "content": string }] }` and answers with server-sent events: `token` events with `{ token }`, then `done`, or `error` with `{ error }`. The last message must be from the user. Requests are limited to 20 messages, 2000 characters each and 12000 in total.
+`POST /api/chat` takes `{ "messages": [{ "role": "user" | "assistant", "content": string }] }` and answers with server-sent events: an optional `sources` event with `{ sources: [note paths] }`, then `token` events with `{ token }`, then `done`, or `error` with `{ error }`. The last message must be from the user. Requests are limited to 20 messages, 2000 characters each and 12000 in total.
