@@ -91,6 +91,13 @@ h1 {
   color: #fff;
 }
 
+.sources {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: #5c5c57;
+}
+
 .message.partial {
   border: 1px dashed #9b2c2c;
 }

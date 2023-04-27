@@ -98,6 +98,7 @@ export default function App() {
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
             {m.content}
+            {m.sources && <span className="sources">From {m.sources.join(", ")}</span>}
           </li>
         ))}
       </ol>
