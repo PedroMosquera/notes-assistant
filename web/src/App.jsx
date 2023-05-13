@@ -9,6 +9,14 @@ export default function App() {
   const conversation = useRef(0);
   const end = useRef(null);
   const controller = useRef(null);
+  const [noteCount, setNoteCount] = useState(null);
+
+  useEffect(() => {
+    fetch("/api/notes")
+      .then((res) => res.json())
+      .then((data) => setNoteCount(data.noteCount))
+      .catch(() => setNoteCount(null));
+  }, []);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -77,7 +85,16 @@ export default function App() {
   return (
     <main className="app">
       <header className="bar">
-        <h1>Notes chat</h1>
+        <div>
+          <h1>Notes chat</h1>
+          {noteCount !== null && (
+            <p className="status">
+              {noteCount > 0
+                ? `${noteCount} ${noteCount === 1 ? "note" : "notes"} loaded`
+                : "No notes loaded. Replies come from the model alone."}
+            </p>
+          )}
+        </div>
         {messages.length > 0 && (
           <button
             type="button"
