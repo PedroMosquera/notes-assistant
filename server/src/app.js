@@ -10,17 +10,21 @@ function searchQuery(messages) {
     .join("\n");
 }
 
-export function createApp({ stream, search }) {
+export function createApp({ stream, knowledge }) {
   const app = express();
   app.use(express.json({ limit: "16kb" }));
+
+  app.get("/api/notes", (_req, res) => {
+    res.json({ noteCount: knowledge?.noteCount ?? 0 });
+  });
 
   app.post("/api/chat", async (req, res) => {
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });
     let notes = [];
-    if (search) {
+    if (knowledge) {
       try {
-        notes = await search(searchQuery(messages));
+        notes = await knowledge.search(searchQuery(messages));
       } catch (err) {
         console.error("notes search failed:", err.name, err.response?.status ?? "");
       }

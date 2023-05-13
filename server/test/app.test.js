@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 
-async function withServer(stream, fn, search) {
-  const server = createApp({ stream, search }).listen(0);
+async function withServer(stream, fn, search, noteCount = 3) {
+  const knowledge = search && { search, noteCount };
+  const server = createApp({ stream, knowledge }).listen(0);
   const url = `http://localhost:${server.address().port}/api/chat`;
   const post = async (body) => {
     const res = await fetch(url, {
@@ -24,6 +25,7 @@ async function withServer(stream, fn, search) {
     return { status: res.status, type: res.headers.get("content-type"), text, events };
   };
   try {
+    post.notes = async () => (await fetch(`http://localhost:${server.address().port}/api/notes`)).json();
     await fn(post);
   } finally {
     server.close();
@@ -266,4 +268,13 @@ test("searches with the last two user messages so a follow-up keeps its topic", 
     "When do we fly to Lisbon?\nAnd when do we fly back?",
     "only one question",
   ]);
+});
+
+test("reports how many notes are loaded, or zero without a notes folder", async () => {
+  await withServer(reply("x"), async (post) => {
+    assert.deepEqual(await post.notes(), { noteCount: 5 });
+  }, async () => [], 5);
+  await withServer(reply("x"), async (post) => {
+    assert.deepEqual(await post.notes(), { noteCount: 0 });
+  });
 });
