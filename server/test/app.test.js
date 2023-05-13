@@ -242,3 +242,28 @@ test("a failing search degrades to plain chat instead of failing the request", a
   );
   assert.deepEqual(given, []);
 });
+
+test("searches with the last two user messages so a follow-up keeps its topic", async () => {
+  const searched = [];
+  await withServer(
+    reply("x"),
+    async (post) => {
+      await post({
+        messages: [
+          user("When do we fly to Lisbon?"),
+          { role: "assistant", content: "On Friday." },
+          user("And when do we fly back?"),
+        ],
+      });
+      await post({ messages: [user("only one question")] });
+    },
+    async (query) => {
+      searched.push(query);
+      return [];
+    }
+  );
+  assert.deepEqual(searched, [
+    "When do we fly to Lisbon?\nAnd when do we fly back?",
+    "only one question",
+  ]);
+});

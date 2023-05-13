@@ -1,6 +1,15 @@
 import express from "express";
 import { parseMessages } from "./messages.js";
 
+// A follow-up like "and back?" only makes sense with the question before it.
+function searchQuery(messages) {
+  return messages
+    .filter((m) => m.role === "user")
+    .slice(-2)
+    .map((m) => m.content)
+    .join("\n");
+}
+
 export function createApp({ stream, search }) {
   const app = express();
   app.use(express.json({ limit: "16kb" }));
@@ -11,7 +20,7 @@ export function createApp({ stream, search }) {
     let notes = [];
     if (search) {
       try {
-        notes = await search(messages[messages.length - 1].content);
+        notes = await search(searchQuery(messages));
       } catch (err) {
         console.error("notes search failed:", err.name, err.response?.status ?? "");
       }
