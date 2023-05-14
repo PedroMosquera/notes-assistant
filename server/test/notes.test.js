@@ -54,3 +54,11 @@ test("skips files larger than one megabyte", async () => {
     assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["small.md"]);
   });
 });
+
+test("strips a byte order mark and normalises Windows line endings", async () => {
+  await withDir({ "win.md": "﻿# Title\r\nline one\r\nline two\rline three" }, async (dir) => {
+    assert.deepEqual(await loadNotes(dir), [
+      { source: "win.md", text: "# Title\nline one\nline two\nline three" },
+    ]);
+  });
+});

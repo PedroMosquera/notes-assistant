@@ -19,7 +19,7 @@ export async function loadNotes(dir) {
       } else if (name.endsWith(".md") && stat.size <= MAX_NOTE_BYTES) {
         notes.push({
           source: path.relative(dir, full).split(path.sep).join("/"),
-          text: await fs.readFile(full, "utf8"),
+          text: (await fs.readFile(full, "utf8")).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"),
         });
       }
     }
