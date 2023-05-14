@@ -20,7 +20,7 @@ export async function loadNotes(dir) {
         const source = path.relative(dir, full).split(path.sep).join("/");
         try {
           const text = (await fs.readFile(full, "utf8")).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-          notes.push({ source, text });
+          if (text.trim()) notes.push({ source, text });
         } catch (err) {
           console.error(`skipped unreadable note ${source}:`, err.code);
         }

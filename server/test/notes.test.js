@@ -70,3 +70,9 @@ test("skips a note that cannot be read and keeps the others", async (t) => {
     assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["ok.md"]);
   });
 });
+
+test("skips notes that are empty or only whitespace", async () => {
+  await withDir({ "empty.md": "", "blank.md": " \n\n ", "real.md": "text" }, async (dir) => {
+    assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["real.md"]);
+  });
+});
