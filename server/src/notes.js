@@ -8,6 +8,7 @@ export async function loadNotes(dir) {
   const notes = [];
   async function walk(current) {
     for (const name of await fs.readdir(current)) {
+      if (name.startsWith(".")) continue;
       const full = path.join(current, name);
       const stat = await fs.lstat(full);
       if (stat.isSymbolicLink()) continue;

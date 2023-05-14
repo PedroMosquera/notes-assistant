@@ -39,3 +39,12 @@ test("does not follow symlinks out of the notes folder", async () => {
     assert.deepEqual(await loadNotes(dir), [{ source: "keep.md", text: "keep" }]);
   });
 });
+
+test("skips hidden files and folders such as .obsidian and .git", async () => {
+  await withDir(
+    { "keep.md": "keep", ".hidden.md": "no", ".obsidian/workspace.md": "no", ".git/notes.md": "no" },
+    async (dir) => {
+      assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["keep.md"]);
+    }
+  );
+});
