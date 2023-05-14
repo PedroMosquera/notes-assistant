@@ -48,3 +48,9 @@ test("skips hidden files and folders such as .obsidian and .git", async () => {
     }
   );
 });
+
+test("skips files larger than one megabyte", async () => {
+  await withDir({ "small.md": "small", "huge.md": "x".repeat(1024 * 1024 + 1) }, async (dir) => {
+    assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["small.md"]);
+  });
+});
