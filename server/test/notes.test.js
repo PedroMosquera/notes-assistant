@@ -62,3 +62,11 @@ test("strips a byte order mark and normalises Windows line endings", async () =>
     ]);
   });
 });
+
+test("skips a note that cannot be read and keeps the others", async (t) => {
+  t.mock.method(console, "error", () => {});
+  await withDir({ "ok.md": "fine", "locked.md": "secret" }, async (dir) => {
+    await fs.chmod(path.join(dir, "locked.md"), 0o000);
+    assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["ok.md"]);
+  });
+});
