@@ -26,9 +26,12 @@ export function cachedEmbeddings(embeddings, file, model) {
       if (missing.length > 0) {
         const vectors = await embeddings.embedDocuments(missing);
         missing.forEach((t, i) => (cache[keyFor(model, t)] = vectors[i]));
-        await fs.writeFile(file, JSON.stringify(cache));
       }
-      return texts.map((t) => cache[keyFor(model, t)]);
+      // Keep only what this call asked for, so edited or deleted notes do not
+      // leave old vectors in the file forever.
+      const kept = Object.fromEntries(texts.map((t) => [keyFor(model, t), cache[keyFor(model, t)]]));
+      await fs.writeFile(file, JSON.stringify(kept));
+      return texts.map((t) => kept[keyFor(model, t)]);
     },
   };
 }

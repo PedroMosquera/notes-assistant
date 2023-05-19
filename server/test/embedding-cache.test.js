@@ -55,3 +55,12 @@ test("treats a corrupt cache file as empty and rebuilds it", async () => {
     assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))).length, 1);
   });
 });
+
+test("drops cached vectors for text that is no longer indexed", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    await cachedEmbeddings(inner, file, "m1").embedDocuments(["one", "two", "three"]);
+    await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
+    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))).length, 1);
+  });
+});
