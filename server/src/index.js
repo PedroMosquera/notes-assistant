@@ -27,7 +27,7 @@ if (process.env.NOTES_DIR) {
         EMBEDDING_MODEL
       )
     );
-    console.log(`indexed ${knowledge.noteCount} notes`);
+    console.log(`indexed ${knowledge.noteCount} notes in ${knowledge.chunkCount} chunks`);
   } catch (err) {
     console.error("notes unavailable:", err.name, err.response?.status ?? "");
   }
