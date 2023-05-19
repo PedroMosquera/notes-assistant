@@ -1,0 +1,34 @@
+import { createHash } from "node:crypto";
+import { promises as fs } from "node:fs";
+
+// The model name is part of the key because vectors from different models are
+// not comparable, so a changed model must miss instead of returning old vectors.
+const keyFor = (model, text) =>
+  createHash("sha256").update(`${model}\0${text}`).digest("hex");
+
+async function readCache(file) {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8"));
+  } catch (err) {
+    if (err.code === "ENOENT") return {};
+    throw err;
+  }
+}
+
+// Wraps an embeddings object so text that was embedded before is read from
+// the file instead of being sent to the provider again.
+export function cachedEmbeddings(embeddings, file, model) {
+  return {
+    embedQuery: (text) => embeddings.embedQuery(text),
+    async embedDocuments(texts) {
+      const cache = await readCache(file);
+      const missing = [...new Set(texts.filter((t) => !(keyFor(model, t) in cache)))];
+      if (missing.length > 0) {
+        const vectors = await embeddings.embedDocuments(missing);
+        missing.forEach((t, i) => (cache[keyFor(model, t)] = vectors[i]));
+        await fs.writeFile(file, JSON.stringify(cache));
+      }
+      return texts.map((t) => cache[keyFor(model, t)]);
+    },
+  };
+}

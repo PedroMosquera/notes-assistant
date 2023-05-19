@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { cachedEmbeddings } from "../src/embedding-cache.js";
+import { WordEmbeddings } from "./helpers/word-embeddings.js";
+
+async function withCacheFile(fn) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cache-"));
+  try {
+    await fn(path.join(dir, "embeddings.json"));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("embeds new text once and reads it from the file afterwards", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    const first = await cachedEmbeddings(inner, file, "m1").embedDocuments(["alpha beta", "gamma"]);
+    const second = await cachedEmbeddings(inner, file, "m1").embedDocuments(["alpha beta", "gamma"]);
+    assert.deepEqual(inner.calls, [2]);
+    assert.deepEqual(second, first);
+  });
+});
+
+test("only embeds the text that changed", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    await cachedEmbeddings(inner, file, "m1").embedDocuments(["one", "two"]);
+    const out = await cachedEmbeddings(inner, file, "m1").embedDocuments(["one", "three", "three"]);
+    assert.deepEqual(inner.calls, [2, 1]);
+    assert.equal(out.length, 3);
+    assert.deepEqual(out[1], out[2]);
+  });
+});
+
+test("a different model name does not reuse cached vectors", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
+    await cachedEmbeddings(inner, file, "m2").embedDocuments(["one"]);
+    assert.deepEqual(inner.calls, [1, 1]);
+  });
+});
