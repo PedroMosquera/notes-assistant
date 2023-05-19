@@ -29,7 +29,7 @@ if (process.env.NOTES_DIR) {
     );
     console.log(`indexed ${knowledge.noteCount} notes in ${knowledge.chunkCount} chunks`);
   } catch (err) {
-    console.error("notes unavailable:", err.name, err.response?.status ?? "");
+    console.error("notes unavailable:", err.name, err.code ?? err.response?.status ?? "");
   }
 }
 
