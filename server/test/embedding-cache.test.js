@@ -44,3 +44,14 @@ test("a different model name does not reuse cached vectors", async () => {
     assert.deepEqual(inner.calls, [1, 1]);
   });
 });
+
+test("treats a corrupt cache file as empty and rebuilds it", async () => {
+  await withCacheFile(async (file) => {
+    await fs.writeFile(file, '{"abc": [1, 2');
+    const inner = new WordEmbeddings();
+    const out = await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
+    assert.deepEqual(inner.calls, [1]);
+    assert.equal(out.length, 1);
+    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))).length, 1);
+  });
+});

@@ -10,7 +10,7 @@ async function readCache(file) {
   try {
     return JSON.parse(await fs.readFile(file, "utf8"));
   } catch (err) {
-    if (err.code === "ENOENT") return {};
+    if (err.code === "ENOENT" || err instanceof SyntaxError) return {};
     throw err;
   }
 }
