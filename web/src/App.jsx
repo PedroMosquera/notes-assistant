@@ -116,7 +116,7 @@ export default function App() {
           </button>
         )}
       </header>
-      <ol className="thread">
+      <ol className="thread" role="log" aria-live="polite" aria-label="Conversation">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
             {m.content}
