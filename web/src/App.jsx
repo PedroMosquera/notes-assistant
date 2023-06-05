@@ -8,6 +8,7 @@ export default function App() {
   const [error, setError] = useState("");
   const conversation = useRef(0);
   const end = useRef(null);
+  const input = useRef(null);
   const controller = useRef(null);
   const [noteCount, setNoteCount] = useState(null);
 
@@ -21,6 +22,10 @@ export default function App() {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
+
+  useEffect(() => {
+    if (status !== "loading") input.current?.focus();
+  }, [status]);
 
   async function send(history) {
     const id = conversation.current;
@@ -129,6 +134,7 @@ export default function App() {
         <label htmlFor="question">Message</label>
         <textarea
           id="question"
+          ref={input}
           rows={3}
           maxLength={2000}
           value={draft}
