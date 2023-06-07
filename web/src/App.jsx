@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { describeSources } from "./sources.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -120,7 +121,7 @@ export default function App() {
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
             {m.content}
-            {m.sources && <span className="sources">From {m.sources.join(", ")}</span>}
+            {m.sources && <span className="sources">From {describeSources(m.sources)}</span>}
           </li>
         ))}
       </ol>
