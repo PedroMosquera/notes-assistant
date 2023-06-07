@@ -15,7 +15,7 @@ cp .env.example .env
 
 Put your OpenAI API key in `.env`. The key stays on the server and is never sent to the browser.
 
-To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks inside the folder are ignored.
+To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks, hidden files and files over 1 MB are ignored. Embeddings are cached in `.cache/embeddings.json` by content, so restarting does not embed unchanged notes again. Delete the folder to start fresh.
 
 ## Run
 
