@@ -19,7 +19,19 @@ export async function withFakeOpenAI(behaviour, fn) {
   }
 }
 
+// Chunks carry the fields the real API sends on every event, because newer
+// langchain versions read index and finish_reason while assembling the reply.
 export const sse = (res, deltas) => {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  for (const d of deltas) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: d } }] })}\n\n`);
+  const chunk = (delta, finish_reason = null) =>
+    `data: ${JSON.stringify({
+      id: "chatcmpl-test",
+      object: "chat.completion.chunk",
+      created: 1687000000,
+      model: "gpt-3.5-turbo-0613",
+      choices: [{ index: 0, delta, finish_reason }],
+    })}\n\n`;
+  res.write(chunk({ role: "assistant", content: "" }));
+  for (const d of deltas) res.write(chunk({ content: d }));
+  res.write(chunk({}, "stop"));
 };

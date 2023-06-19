@@ -32,7 +32,9 @@ export async function streamModel(messages, onToken, { notes, chat, configuratio
       maxRetries: 0,
       callbackManager: CallbackManager.fromHandlers({
         alwaysVerbose: true,
-        handleLLMNewToken: async (token) => onToken(token),
+        handleLLMNewToken: async (token) => {
+          if (token) await onToken(token);
+        },
       }),
     },
     configuration
