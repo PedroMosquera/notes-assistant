@@ -89,3 +89,19 @@ test("puts the retrieved notes in the system message, not in a user message", as
   assert.match(sent[0][1], /<note source="lisbon-trip.md">\nFlights: out on Friday 12 May\.\n<\/note>/);
   assert.deepEqual(sent[1], ["user", "when do we fly?"]);
 });
+
+test("requests the pinned gpt-3.5-turbo-0613 snapshot with streaming on", async () => {
+  let body;
+  await withFakeOpenAI(
+    (b, res) => {
+      body = b;
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { configuration });
+    }
+  );
+  assert.equal(body.model, "gpt-3.5-turbo-0613");
+  assert.equal(body.stream, true);
+});

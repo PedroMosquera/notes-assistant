@@ -25,7 +25,7 @@ function toChatMessages(messages, notes) {
 export async function streamModel(messages, onToken, { notes, chat, configuration } = {}) {
   chat ??= new ChatOpenAI(
     {
-      modelName: "gpt-3.5-turbo",
+      modelName: "gpt-3.5-turbo-0613",
       temperature: 0.2,
       maxTokens: 512,
       streaming: true,
