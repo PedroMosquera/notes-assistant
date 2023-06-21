@@ -1,5 +1,7 @@
 import { formatNotes } from "./prompt.js";
 
+const MAX_NOTE_CHARS = 6000;
+
 export const READ_NOTE = {
   name: "read_note",
   description:
@@ -28,5 +30,9 @@ export function runTool(name, rawArgs, readNote) {
   if (text === undefined) {
     return { text: "There is no note with that path. Use a path from the notes you were given." };
   }
-  return { text: formatNotes([{ source: args.source, text }]), source: args.source };
+  const shown =
+    text.length > MAX_NOTE_CHARS
+      ? `${text.slice(0, MAX_NOTE_CHARS)}\n[note cut at ${MAX_NOTE_CHARS} characters]`
+      : text;
+  return { text: formatNotes([{ source: args.source, text: shown }]), source: args.source };
 }

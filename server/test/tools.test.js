@@ -36,3 +36,10 @@ test("answers a bad call with a short explanation and no source", () => {
     assert.ok(result.text.length > 0 && result.text.length < 200, `${name} ${args}`);
   }
 });
+
+test("cuts a very long note and says so", () => {
+  const long = new Map([["big.md", "x".repeat(20000)]]);
+  const { text } = runTool("read_note", '{"source":"big.md"}', (s) => long.get(s));
+  assert.ok(text.length < 7000);
+  assert.match(text, /\[note cut at 6000 characters\]/);
+});
