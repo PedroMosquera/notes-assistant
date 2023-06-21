@@ -22,3 +22,12 @@ test("finds the right sample note for each question", async () => {
     assert.equal(best.source, source, question);
   }
 });
+
+test("readNote returns a whole note only for an exact indexed path", async () => {
+  const knowledge = await loadKnowledge(sampleNotes, new WordEmbeddings());
+  assert.match(knowledge.readNote("lisbon-trip.md"), /Flights: out on Friday 12 May/);
+  assert.match(knowledge.readNote("projects/garden.md"), /Garden plan/);
+  for (const bad of ["../package.json", "/etc/passwd", "lisbon-trip", "LISBON-TRIP.MD", "__proto__", "constructor", "", undefined, 7]) {
+    assert.equal(knowledge.readNote(bad), undefined, String(bad));
+  }
+});
