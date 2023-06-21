@@ -30,3 +30,10 @@ test("with notes the prompt tells the model to stay within them and includes the
   assert.match(prompt, /If the notes do not cover the question, say so/);
   assert.ok(prompt.endsWith('<note source="a.md">\nalpha\n</note>'));
 });
+
+test("mentions the read_note tool only when it is offered", () => {
+  const notes = [{ source: "a.md", text: "alpha" }];
+  assert.match(buildSystemPrompt(notes, { tools: true }), /read_note/);
+  assert.doesNotMatch(buildSystemPrompt(notes), /read_note/);
+  assert.doesNotMatch(buildSystemPrompt([], { tools: true }), /read_note/);
+});

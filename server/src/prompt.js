@@ -20,7 +20,11 @@ const NOTES_PROMPT = [
   "If the notes do not cover the question, say so plainly.",
 ].join(" ");
 
-export function buildSystemPrompt(notes = []) {
+const TOOL_PROMPT =
+  "If an excerpt looks cut off or the answer is probably elsewhere in the same note, call read_note with that note's path before answering.";
+
+export function buildSystemPrompt(notes = [], { tools = false } = {}) {
   if (notes.length === 0) return BASE_PROMPT;
-  return `${NOTES_PROMPT}\n\n${formatNotes(notes)}`;
+  const intro = tools ? `${NOTES_PROMPT} ${TOOL_PROMPT}` : NOTES_PROMPT;
+  return `${intro}\n\n${formatNotes(notes)}`;
 }
