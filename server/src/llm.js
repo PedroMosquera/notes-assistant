@@ -2,14 +2,16 @@ import { CallbackManager } from "langchain/callbacks";
 import { ChatOpenAI } from "langchain/chat_models/openai";
 import {
   AIChatMessage,
+  FunctionChatMessage,
   HumanChatMessage,
   SystemChatMessage,
 } from "langchain/schema";
 import { buildSystemPrompt } from "./prompt.js";
+import { READ_NOTE, runTool } from "./tools.js";
 
-function toChatMessages(messages, notes) {
+function toChatMessages(messages, notes, tools) {
   return [
-    new SystemChatMessage(buildSystemPrompt(notes)),
+    new SystemChatMessage(buildSystemPrompt(notes, { tools })),
     ...messages.map((m) =>
       m.role === "user"
         ? new HumanChatMessage(m.content)
@@ -22,7 +24,7 @@ function toChatMessages(messages, notes) {
 // own model. A shared one would send tokens to whichever handler was set last.
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-export async function streamModel(messages, onToken, { notes, chat, configuration } = {}) {
+export async function streamModel(messages, onToken, { notes, readNote, chat, configuration } = {}) {
   chat ??= new ChatOpenAI(
     {
       modelName: "gpt-3.5-turbo-0613",
@@ -39,5 +41,12 @@ export async function streamModel(messages, onToken, { notes, chat, configuratio
     },
     configuration
   );
-  await chat.call(toChatMessages(messages, notes));
+  const offerTool = Boolean(readNote && notes?.length);
+  const conversation = toChatMessages(messages, notes, offerTool);
+  const reply = await chat.call(conversation, offerTool ? { functions: [READ_NOTE] } : undefined);
+  const call = reply.additional_kwargs?.function_call;
+  if (!call) return;
+  const result = runTool(call.name, call.arguments, readNote);
+  conversation.push(reply, new FunctionChatMessage(result.text, call.name));
+  await chat.call(conversation);
 }

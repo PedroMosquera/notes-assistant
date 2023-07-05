@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { streamModel } from "../src/llm.js";
-import { sse, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseFunctionCall, withFakeOpenAI } from "./helpers/fake-openai.js";
 
 process.env.OPENAI_API_KEY = "test-key";
 
@@ -104,4 +104,51 @@ test("requests the pinned gpt-3.5-turbo-0613 snapshot with streaming on", async 
   );
   assert.equal(body.model, "gpt-3.5-turbo-0613");
   assert.equal(body.stream, true);
+});
+
+const lisbon = [{ source: "lisbon-trip.md", text: "Flights: out on Friday" }];
+const wholeNotes = new Map([["lisbon-trip.md", "Flights: out on Friday 12 May, back on Tuesday."]]);
+const readNote = (source) => wholeNotes.get(source);
+
+test("offers read_note, runs the call the model makes and sends the result back", async () => {
+  const requests = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) return sseFunctionCall(res, "read_note", ['{"sou', 'rce":"lisbon', '-trip.md"}']);
+      sse(res, ["Back on ", "Tuesday"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      const tokens = [];
+      await streamModel(
+        [{ role: "user", content: "when do we fly back?" }],
+        (t) => tokens.push(t),
+        { notes: lisbon, readNote, configuration }
+      );
+      assert.deepEqual(tokens, ["Back on ", "Tuesday"]);
+    }
+  );
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].functions[0].name, "read_note");
+  const followUp = requests[1].messages;
+  assert.deepEqual(followUp.map((m) => m.role), ["system", "user", "assistant", "function"]);
+  assert.deepEqual(followUp[2].function_call, { name: "read_note", arguments: '{"source":"lisbon-trip.md"}' });
+  assert.equal(followUp[3].name, "read_note");
+  assert.match(followUp[3].content, /<note source="lisbon-trip\.md">\nFlights: out on Friday 12 May, back on Tuesday\.\n<\/note>/);
+});
+
+test("does not offer any function when there are no notes", async () => {
+  let body;
+  await withFakeOpenAI(
+    (b, res) => {
+      body = b;
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: [], readNote, configuration });
+    }
+  );
+  assert.equal(body.functions, undefined);
 });
