@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { describeSources } from "./sources.js";
+import { addSource, describeSources } from "./sources.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -56,6 +56,14 @@ export default function App() {
           setMessages((prev) => {
             const last = prev[prev.length - 1];
             return [...prev.slice(0, -1), { ...last, sources: data.sources }];
+          });
+        } else if (event === "reading") {
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            return [
+              ...prev.slice(0, -1),
+              { ...last, reading: data.source, sources: addSource(last.sources, data.source) },
+            ];
           });
         } else if (event === "error") {
           throw new Error(data.error);
@@ -120,7 +128,7 @@ export default function App() {
       <ol className="thread" role="log" aria-live="polite" aria-label="Conversation">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
-            {m.content}
+            {m.content || (m.reading && <span className="reading">Reading {m.reading}</span>)}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
           </li>
         ))}
