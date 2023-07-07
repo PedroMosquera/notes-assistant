@@ -174,3 +174,62 @@ test("reports each note it really read through onRead", async () => {
   );
   assert.deepEqual(read, ["lisbon-trip.md"]);
 });
+
+for (const [label, args] of [
+  ["a path outside the notes", '{"source":"../../.env"}'],
+  ["a note that is not indexed", '{"source":"missing.md"}'],
+  ["arguments that are not JSON", "not json"],
+]) {
+  test(`answers ${label} to the model as plain text and reports no read`, async () => {
+    const read = [];
+    const requests = [];
+    await withFakeOpenAI(
+      (body, res) => {
+        requests.push(body);
+        if (requests.length === 1) return sseFunctionCall(res, "read_note", [args]);
+        sse(res, ["I could not find it."]);
+        res.end("data: [DONE]\n\n");
+      },
+      async (configuration) => {
+        const tokens = [];
+        await streamModel([{ role: "user", content: "when do we fly back?" }], (t) => tokens.push(t), {
+          notes: lisbon,
+          readNote,
+          onRead: (source) => read.push(source),
+          configuration,
+        });
+        assert.deepEqual(tokens, ["I could not find it."]);
+      }
+    );
+    assert.deepEqual(read, []);
+    const result = requests[1].messages.at(-1);
+    assert.equal(result.role, "function");
+    assert.ok(result.content.length < 200);
+    assert.ok(!result.content.includes("<note"));
+  });
+}
+
+test("allows one tool round only: the follow-up request offers no functions and a second call is ignored", async () => {
+  const requests = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length <= 2) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sse(res, ["unexpected"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      const read = [];
+      await streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
+        notes: lisbon,
+        readNote,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+      assert.deepEqual(read, ["lisbon-trip.md"]);
+    }
+  );
+  assert.equal(requests.length, 2);
+  assert.ok(requests[0].functions);
+  assert.equal(requests[1].functions, undefined);
+});
