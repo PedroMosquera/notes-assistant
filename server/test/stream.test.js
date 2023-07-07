@@ -152,3 +152,25 @@ test("does not offer any function when there are no notes", async () => {
   );
   assert.equal(body.functions, undefined);
 });
+
+test("reports each note it really read through onRead", async () => {
+  const read = [];
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
+        notes: lisbon,
+        readNote,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+    }
+  );
+  assert.deepEqual(read, ["lisbon-trip.md"]);
+});
