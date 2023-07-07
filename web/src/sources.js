@@ -8,3 +8,7 @@ export function describeSources(sources) {
   if (shown.length <= 1) return shown.join("");
   return `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }
+
+export function addSource(sources = [], source) {
+  return sources.includes(source) ? sources : [...sources, source];
+}
