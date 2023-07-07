@@ -308,3 +308,22 @@ test("without notes there is no readNote to hand over", async () => {
   );
   assert.equal(given, undefined);
 });
+
+test("sends a reading event when the model reads a note, between sources and tokens", async () => {
+  await withServer(
+    async (_m, onToken, options) => {
+      await options.onRead("lisbon-trip.md");
+      await onToken("Tuesday");
+    },
+    async (post) => {
+      const res = await post({ messages: [user("When do we fly back?")] });
+      assert.deepEqual(res.events, [
+        { event: "sources", data: { sources: ["lisbon-trip.md"] } },
+        { event: "reading", data: { source: "lisbon-trip.md" } },
+        { event: "token", data: { token: "Tuesday" } },
+        { event: "done", data: {} },
+      ]);
+    },
+    async () => [{ source: "lisbon-trip.md", text: "Flights: out on Friday" }]
+  );
+});
