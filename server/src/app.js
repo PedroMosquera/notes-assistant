@@ -42,7 +42,7 @@ export function createApp({ stream, knowledge }) {
       if (notes.length > 0) {
         send("sources", { sources: [...new Set(notes.map((n) => n.source))] });
       }
-      await stream(messages, (token) => send("token", { token }), { notes });
+      await stream(messages, (token) => send("token", { token }), { notes, readNote: knowledge?.readNote });
       send("done", {});
     } catch (err) {
       console.error("model call failed:", err.name, err.response?.status ?? "");

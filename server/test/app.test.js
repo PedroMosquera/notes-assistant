@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 
-async function withServer(stream, fn, search, noteCount = 3) {
-  const knowledge = search && { search, noteCount };
+async function withServer(stream, fn, search, noteCount = 3, readNote) {
+  const knowledge = search && { search, noteCount, readNote };
   const server = createApp({ stream, knowledge }).listen(0);
   const url = `http://localhost:${server.address().port}/api/chat`;
   const post = async (body) => {
@@ -277,4 +277,34 @@ test("reports how many notes are loaded, or zero without a notes folder", async 
   await withServer(reply("x"), async (post) => {
     assert.deepEqual(await post.notes(), { noteCount: 0 });
   });
+});
+
+test("hands the model call the knowledge's readNote so it can read a whole note", async () => {
+  const readNote = () => "whole note";
+  let given;
+  await withServer(
+    async (_m, _onToken, options) => {
+      given = options.readNote;
+    },
+    async (post) => {
+      await post({ messages: [user("hi")] });
+    },
+    async () => [],
+    3,
+    readNote
+  );
+  assert.equal(given, readNote);
+});
+
+test("without notes there is no readNote to hand over", async () => {
+  let given = "unset";
+  await withServer(
+    async (_m, _onToken, options) => {
+      given = options.readNote;
+    },
+    async (post) => {
+      await post({ messages: [user("hi")] });
+    }
+  );
+  assert.equal(given, undefined);
 });
