@@ -36,4 +36,6 @@ Tests use a stubbed model or a local fake of the OpenAI endpoint and make no Ope
 
 ## API
 
-`POST /api/chat` takes `{ "messages": [{ "role": "user" | "assistant", "content": string }] }` and answers with server-sent events: an optional `sources` event with `{ sources: [note paths] }`, then `token` events with `{ token }`, then `done`, or `error` with `{ error }`. The last message must be from the user. Requests are limited to 20 messages, 2000 characters each and 12000 in total.
+When notes match, the model may call a `read_note` function once per reply to read one whole note, when the excerpts it was given are cut off. Only paths of notes that were loaded work, and a note is cut at 6000 characters.
+
+`POST /api/chat` takes `{ "messages": [{ "role": "user" | "assistant", "content": string }] }` and answers with server-sent events: an optional `sources` event with `{ sources: [note paths] }`, an optional `reading` event with `{ source }` when the model opens a whole note, then `token` events with `{ token }`, then `done`, or `error` with `{ error }`. The last message must be from the user. Requests are limited to 20 messages, 2000 characters each and 12000 in total.

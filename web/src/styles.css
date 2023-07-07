@@ -104,6 +104,13 @@ h1 {
   color: #5c5c57;
 }
 
+.reading {
+  font-size: 0.9rem;
+  font-style: italic;
+  color: #5c5c57;
+  overflow-wrap: anywhere;
+}
+
 .message.partial {
   border: 1px dashed #9b2c2c;
 }
