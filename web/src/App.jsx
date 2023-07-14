@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
+import { browserStorage, loadConversation } from "./storage.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() => loadConversation(browserStorage()));
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");

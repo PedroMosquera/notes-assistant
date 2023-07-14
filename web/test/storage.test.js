@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORAGE_KEY, clearConversation, loadConversation, saveConversation } from "../src/storage.js";
+import { STORAGE_KEY, browserStorage, clearConversation, loadConversation, saveConversation } from "../src/storage.js";
 
 function fakeStorage(initial) {
   const data = new Map(initial === undefined ? [] : [[STORAGE_KEY, initial]]);
@@ -118,4 +118,26 @@ test("clearing removes the saved conversation", () => {
   const storage = fakeStorage(stored([user("hi")]));
   clearConversation(storage);
   assert.deepEqual(loadConversation(storage), []);
+});
+
+test("finds no browser storage when the runtime has none or refuses access", () => {
+  assert.equal(browserStorage(), undefined);
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("SecurityError");
+    },
+  });
+  try {
+    assert.equal(browserStorage(), undefined);
+  } finally {
+    delete globalThis.localStorage;
+  }
+  const storage = fakeStorage();
+  globalThis.localStorage = storage;
+  try {
+    assert.equal(browserStorage(), storage);
+  } finally {
+    delete globalThis.localStorage;
+  }
 });

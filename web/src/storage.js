@@ -54,3 +54,12 @@ export function clearConversation(storage) {
     // Storage that cannot be written holds nothing to remove.
   }
 }
+
+// Reading localStorage itself throws when site data is blocked.
+export function browserStorage() {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
