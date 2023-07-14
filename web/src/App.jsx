@@ -121,6 +121,7 @@ export default function App() {
             onClick={() => {
               conversation.current += 1;
               controller.current?.abort();
+              clearConversation(browserStorage());
               setMessages([]);
               setError("");
               setStatus("idle");

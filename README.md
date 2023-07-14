@@ -1,6 +1,6 @@
 # Notes chat
 
-A small chat app. You talk to an OpenAI model and the reply streams in as it is written. With a notes folder set, each question is matched against your notes and the reply lists the notes that were checked for it. The conversation lives in the browser and is sent with each message. The goal is to grow it into a chat over your own markdown notes, with answers that name the note they came from.
+A small chat app. You talk to an OpenAI model and the reply streams in as it is written. With a notes folder set, each question is matched against your notes and the reply lists the notes that were checked for it. The conversation lives in the browser, is saved in its local storage and is sent with each message. New conversation clears it. The goal is to grow it into a chat over your own markdown notes, with answers that name the note they came from.
 
 This repository is a reconstruction. The commit dates follow a planned schedule using the tools and APIs available at each point in time. They are not the dates the work was done.
 
