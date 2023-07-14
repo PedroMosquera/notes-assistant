@@ -1,0 +1,29 @@
+export const STORAGE_KEY = "notes-chat.conversation";
+const VERSION = 1;
+const MAX_MESSAGES = 100;
+const MAX_CHARS = 100_000;
+
+function cleanMessage(m) {
+  if (!m || (m.role !== "user" && m.role !== "assistant")) return null;
+  if (typeof m.content !== "string" || !m.content.trim()) return null;
+  if (m.sources === undefined) return { role: m.role, content: m.content };
+  if (!Array.isArray(m.sources) || !m.sources.every((s) => typeof s === "string")) return null;
+  return { role: m.role, content: m.content, sources: m.sources };
+}
+
+// The saved text is untrusted: another tab, an old version or the user can
+// have changed it. Anything that does not fit the expected shape is dropped
+// whole rather than repaired.
+export function loadConversation(storage) {
+  try {
+    const raw = storage?.getItem(STORAGE_KEY);
+    if (!raw || raw.length > MAX_CHARS) return [];
+    const saved = JSON.parse(raw);
+    if (saved?.version !== VERSION || !Array.isArray(saved.messages)) return [];
+    if (saved.messages.length > MAX_MESSAGES) return [];
+    const messages = saved.messages.map(cleanMessage);
+    return messages.includes(null) ? [] : messages;
+  } catch {
+    return [];
+  }
+}
