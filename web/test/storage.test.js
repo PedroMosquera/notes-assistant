@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORAGE_KEY, loadConversation } from "../src/storage.js";
+import { STORAGE_KEY, clearConversation, loadConversation, saveConversation } from "../src/storage.js";
 
 function fakeStorage(initial) {
   const data = new Map(initial === undefined ? [] : [[STORAGE_KEY, initial]]);
@@ -67,4 +67,55 @@ test("returns an empty conversation when reading storage throws", () => {
     },
   };
   assert.deepEqual(loadConversation(blocked), []);
+});
+
+test("saves a conversation so that loading it returns the same messages", () => {
+  const storage = fakeStorage();
+  const messages = [user("hi"), assistant("hello", ["a.md"]), user("and?")];
+  assert.equal(saveConversation(storage, messages), true);
+  assert.deepEqual(loadConversation(storage), messages);
+});
+
+test("saves only complete messages and drops fields that are not part of the shape", () => {
+  const storage = fakeStorage();
+  saveConversation(storage, [
+    user("hi"),
+    { role: "assistant", content: "ok", reading: "a.md", partial: true },
+    { role: "assistant", content: "" },
+  ]);
+  assert.deepEqual(loadConversation(storage), [user("hi"), assistant("ok")]);
+});
+
+test("saving an empty conversation removes the saved one", () => {
+  const storage = fakeStorage(stored([user("hi")]));
+  saveConversation(storage, []);
+  assert.equal(storage.getItem(STORAGE_KEY), null);
+});
+
+test("does not save a conversation that is too large and removes the older copy", () => {
+  const storage = fakeStorage(stored([user("hi")]));
+  assert.equal(saveConversation(storage, [user("a".repeat(200_000))]), false);
+  assert.equal(storage.getItem(STORAGE_KEY), null);
+});
+
+test("never throws when storage is disabled or full", () => {
+  const full = {
+    getItem: () => null,
+    setItem() {
+      throw new Error("QuotaExceededError");
+    },
+    removeItem() {
+      throw new Error("SecurityError");
+    },
+  };
+  assert.equal(saveConversation(full, [user("hi")]), false);
+  assert.doesNotThrow(() => clearConversation(full));
+  assert.equal(saveConversation(undefined, [user("hi")]), false);
+  assert.doesNotThrow(() => clearConversation(undefined));
+});
+
+test("clearing removes the saved conversation", () => {
+  const storage = fakeStorage(stored([user("hi")]));
+  clearConversation(storage);
+  assert.deepEqual(loadConversation(storage), []);
 });

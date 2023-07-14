@@ -27,3 +27,30 @@ export function loadConversation(storage) {
     return [];
   }
 }
+
+// Returns whether the conversation was stored. Storage can be disabled or full,
+// and the chat must keep working either way. A conversation that cannot be
+// stored also removes the older copy, which would otherwise come back as a
+// shorter conversation than the one the user left.
+export function saveConversation(storage, messages) {
+  try {
+    const clean = messages.map(cleanMessage).filter(Boolean);
+    const raw = JSON.stringify({ version: VERSION, messages: clean });
+    if (clean.length === 0 || clean.length > MAX_MESSAGES || raw.length > MAX_CHARS) {
+      clearConversation(storage);
+      return false;
+    }
+    storage.setItem(STORAGE_KEY, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearConversation(storage) {
+  try {
+    storage?.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage that cannot be written holds nothing to remove.
+  }
+}
