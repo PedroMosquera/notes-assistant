@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
-import { browserStorage, loadConversation } from "./storage.js";
+import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -23,6 +23,10 @@ export default function App() {
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
+  }, [messages, status]);
+
+  useEffect(() => {
+    if (status === "idle" && messages.length > 0) saveConversation(browserStorage(), messages);
   }, [messages, status]);
 
   useEffect(() => {
