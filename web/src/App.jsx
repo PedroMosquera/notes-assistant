@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
+import { ServerError, describeError } from "./failure.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
   const [messages, setMessages] = useState(() => loadConversation(browserStorage()));
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("idle");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const conversation = useRef(0);
   const end = useRef(null);
   const input = useRef(null);
@@ -36,7 +37,7 @@ export default function App() {
   async function send(history) {
     const id = conversation.current;
     setStatus("loading");
-    setError("");
+    setError(null);
     setMessages([...history, { role: "assistant", content: "" }]);
     controller.current = new AbortController();
     try {
@@ -48,7 +49,7 @@ export default function App() {
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || "Request failed.");
+        throw new ServerError(data.error || "Request failed.", "request");
       }
       for await (const { event, data } of readEvents(res.body)) {
         if (id !== conversation.current) return;
@@ -71,7 +72,7 @@ export default function App() {
             ];
           });
         } else if (event === "error") {
-          throw new Error(data.error);
+          throw new ServerError(data.error, data.code);
         }
       }
       if (id !== conversation.current) return;
@@ -87,7 +88,7 @@ export default function App() {
         const last = prev[prev.length - 1];
         return last.content ? [...prev.slice(0, -1), { ...last, partial: true }] : history;
       });
-      setError(err.message);
+      setError(describeError(err));
       setStatus("error");
     }
   }
@@ -123,7 +124,7 @@ export default function App() {
               controller.current?.abort();
               clearConversation(browserStorage());
               setMessages([]);
-              setError("");
+              setError(null);
               setStatus("idle");
             }}
           >
@@ -141,7 +142,8 @@ export default function App() {
       </ol>
       {status === "error" && (
         <p className="error" role="alert">
-          {error} <button onClick={() => send(messages.filter((m) => !m.partial))}>Retry</button>
+          {error.text}
+          {error.retry && <button onClick={() => send(messages.filter((m) => !m.partial))}>Retry</button>}
         </p>
       )}
       <div ref={end} />
