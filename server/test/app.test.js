@@ -149,7 +149,7 @@ test("a failure before any token sends an error event and does not leak the prov
     async (post) => {
       const res = await post({ messages: [user("hi")] });
       assert.deepEqual(res.events, [
-        { event: "error", data: { error: "The model request failed. Try again." } },
+        { event: "error", data: { error: "The model request failed. Try again.", code: "unknown" } },
       ]);
       assert.ok(!res.text.includes("sk-secret-123"));
     }
@@ -326,4 +326,21 @@ test("sends a reading event when the model reads a note, between sources and tok
     },
     async () => [{ source: "lisbon-trip.md", text: "Flights: out on Friday" }]
   );
+});
+
+test("tells the browser which kind of failure it was without the provider's text", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const failWith = (status) => async () => {
+    throw Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { response: { status } });
+  };
+  const codes = {};
+  for (const status of [401, 429, 502, 400]) {
+    await withServer(failWith(status), async (post) => {
+      const res = await post({ messages: [user("hi")] });
+      assert.ok(!res.text.includes("sk-secret-123"));
+      assert.deepEqual(Object.keys(res.events[0].data).sort(), ["code", "error"]);
+      codes[status] = res.events[0].data.code;
+    });
+  }
+  assert.deepEqual(codes, { 401: "auth", 429: "rate_limit", 502: "unavailable", 400: "unknown" });
 });

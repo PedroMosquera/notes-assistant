@@ -1,4 +1,5 @@
 import express from "express";
+import { describeFailure } from "./failure.js";
 import { parseMessages } from "./messages.js";
 
 // A follow-up like "and back?" only makes sense with the question before it.
@@ -50,7 +51,7 @@ export function createApp({ stream, knowledge }) {
       send("done", {});
     } catch (err) {
       console.error("model call failed:", err.name, err.response?.status ?? "");
-      send("error", { error: "The model request failed. Try again." });
+      send("error", describeFailure(err));
     } finally {
       res.end();
     }
