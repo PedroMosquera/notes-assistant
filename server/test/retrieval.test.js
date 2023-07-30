@@ -21,3 +21,9 @@ test("returns at most k chunks", async () => {
   assert.equal((await retrieve(index, "backups", 2)).length, 2);
   assert.equal((await retrieve(index, "backups", 1)).length, 1);
 });
+
+test("returns six chunks by default", async () => {
+  const many = Array.from({ length: 8 }, (_, i) => ({ source: `n${i}.md`, text: `trip item ${i}` }));
+  const index = await buildIndex(many, new WordEmbeddings());
+  assert.equal((await retrieve(index, "trip")).length, 6);
+});

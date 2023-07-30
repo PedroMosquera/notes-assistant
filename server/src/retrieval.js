@@ -9,7 +9,7 @@ export async function buildIndex(notes, embeddings) {
 export const chunkCount = (index) => index.memoryVectors.length;
 
 // Returns the k chunks closest to the query as [{ source, text }].
-export async function retrieve(index, query, k = 4) {
+export async function retrieve(index, query, k = 6) {
   const docs = await index.similaritySearch(query, k);
   return docs.map((d) => ({ source: d.metadata.source, text: d.pageContent }));
 }
