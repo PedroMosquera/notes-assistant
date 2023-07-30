@@ -1,21 +1,21 @@
 import { CallbackManager } from "langchain/callbacks";
 import { ChatOpenAI } from "langchain/chat_models/openai";
 import {
-  AIChatMessage,
-  FunctionChatMessage,
-  HumanChatMessage,
-  SystemChatMessage,
+  AIMessage,
+  FunctionMessage,
+  HumanMessage,
+  SystemMessage,
 } from "langchain/schema";
 import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, runTool } from "./tools.js";
 
 function toChatMessages(messages, notes, tools) {
   return [
-    new SystemChatMessage(buildSystemPrompt(notes, { tools })),
+    new SystemMessage(buildSystemPrompt(notes, { tools })),
     ...messages.map((m) =>
       m.role === "user"
-        ? new HumanChatMessage(m.content)
-        : new AIChatMessage(m.content)
+        ? new HumanMessage(m.content)
+        : new AIMessage(m.content)
     ),
   ];
 }
@@ -48,6 +48,6 @@ export async function streamModel(messages, onToken, { notes, readNote, onRead, 
   if (!call) return;
   const result = runTool(call.name, call.arguments, readNote);
   if (result.source) await onRead?.(result.source);
-  conversation.push(reply, new FunctionChatMessage(result.text, call.name));
+  conversation.push(reply, new FunctionMessage(result.text, call.name));
   await chat.call(conversation);
 }
