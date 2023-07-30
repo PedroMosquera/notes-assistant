@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
+import { copyText } from "./clipboard.js";
 import { ServerError, describeError } from "./failure.js";
 import { readEvents } from "./stream.js";
 
@@ -14,6 +15,7 @@ export default function App() {
   const input = useRef(null);
   const controller = useRef(null);
   const [noteCount, setNoteCount] = useState(null);
+  const [copied, setCopied] = useState({ index: -1, ok: true });
 
   useEffect(() => {
     fetch("/api/notes")
@@ -93,6 +95,12 @@ export default function App() {
     }
   }
 
+  async function copy(index, text) {
+    const ok = await copyText(text);
+    setCopied({ index, ok });
+    setTimeout(() => setCopied((c) => (c.index === index ? { index: -1, ok: true } : c)), 2000);
+  }
+
   function submit(e) {
     e.preventDefault();
     if (!draft.trim() || status === "loading") return;
@@ -137,6 +145,11 @@ export default function App() {
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
             {m.content || (m.reading && <span className="reading">Reading {m.reading}</span>)}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
+            {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
+              <button type="button" className="link copy" onClick={() => copy(i, m.content)}>
+                {copied.index === i ? (copied.ok ? "Copied" : "Copy failed") : "Copy"}
+              </button>
+            )}
           </li>
         ))}
       </ol>
