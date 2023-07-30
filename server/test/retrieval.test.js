@@ -27,3 +27,20 @@ test("returns six chunks by default", async () => {
   const index = await buildIndex(many, new WordEmbeddings());
   assert.equal((await retrieve(index, "trip")).length, 6);
 });
+
+test("stops adding chunks once the note text would pass the character budget", async () => {
+  const long = Array.from({ length: 6 }, (_, i) => ({ source: `n${i}.md`, text: `trip ${i} ${"x".repeat(90)}` }));
+  const index = await buildIndex(long, new WordEmbeddings());
+  const chunks = await retrieve(index, "trip", 6, 250);
+  assert.equal(chunks.length, 2);
+  assert.ok(chunks.reduce((n, c) => n + c.text.length, 0) <= 250);
+  assert.equal((await retrieve(index, "trip", 6, 10_000)).length, 6);
+  const exact = chunks.reduce((n, c) => n + c.text.length, 0);
+  assert.equal((await retrieve(index, "trip", 6, exact)).length, 2);
+  assert.equal((await retrieve(index, "trip", 6, exact - 1)).length, 1);
+});
+
+test("always returns the best chunk even when it alone is over the budget", async () => {
+  const index = await buildIndex([{ source: "a.md", text: `trip ${"x".repeat(300)}` }], new WordEmbeddings());
+  assert.equal((await retrieve(index, "trip", 6, 100)).length, 1);
+});

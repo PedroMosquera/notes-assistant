@@ -8,8 +8,17 @@ export async function buildIndex(notes, embeddings) {
 
 export const chunkCount = (index) => index.memoryVectors.length;
 
-// Returns the k chunks closest to the query as [{ source, text }].
-export async function retrieve(index, query, k = 6) {
+// Returns up to k chunks closest to the query as [{ source, text }], best
+// first, stopping before the note text passes maxChars. The best chunk is
+// always kept, so a long one cannot leave the model with nothing.
+export async function retrieve(index, query, k = 6, maxChars = 4000) {
   const docs = await index.similaritySearch(query, k);
-  return docs.map((d) => ({ source: d.metadata.source, text: d.pageContent }));
+  const chunks = [];
+  let used = 0;
+  for (const d of docs) {
+    used += d.pageContent.length;
+    if (chunks.length > 0 && used > maxChars) break;
+    chunks.push({ source: d.metadata.source, text: d.pageContent });
+  }
+  return chunks;
 }
