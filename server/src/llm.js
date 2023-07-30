@@ -9,6 +9,10 @@ import {
 import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, runTool } from "./tools.js";
 
+// Without a limit, a provider that never answers holds the browser's request
+// open until the user gives up.
+const REQUEST_TIMEOUT_MS = 60_000;
+
 function toChatMessages(messages, notes, tools) {
   return [
     new SystemMessage(buildSystemPrompt(notes, { tools })),
@@ -24,7 +28,7 @@ function toChatMessages(messages, notes, tools) {
 // own model. A shared one would send tokens to whichever handler was set last.
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-export async function streamModel(messages, onToken, { notes, readNote, onRead, chat, configuration } = {}) {
+export async function streamModel(messages, onToken, { notes, readNote, onRead, chat, configuration, timeout = REQUEST_TIMEOUT_MS } = {}) {
   chat ??= new ChatOpenAI(
     {
       modelName: "gpt-3.5-turbo-16k-0613",
@@ -32,6 +36,7 @@ export async function streamModel(messages, onToken, { notes, readNote, onRead, 
       maxTokens: 512,
       streaming: true,
       maxRetries: 0,
+      timeout,
       callbackManager: CallbackManager.fromHandlers({
         alwaysVerbose: true,
         handleLLMNewToken: async (token) => {

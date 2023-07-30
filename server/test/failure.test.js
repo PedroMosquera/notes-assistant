@@ -66,3 +66,19 @@ test("langchain keeps the provider status and network code on the error it throw
   });
   assert.equal(network, "unavailable");
 });
+
+test("gives up on a provider that stops answering and reports it as unavailable", { timeout: 5000 }, async () => {
+  await withFakeOpenAI(
+    () => {},
+    async (configuration) => {
+      const started = Date.now();
+      const err = await streamModel([{ role: "user", content: "hi" }], () => {}, {
+        configuration,
+        timeout: 150,
+      }).catch((e) => e);
+      assert.ok(err instanceof Error);
+      assert.equal(describeFailure(err).code, "unavailable");
+      assert.ok(Date.now() - started < 3000);
+    }
+  );
+});
