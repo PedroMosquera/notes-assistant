@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app.js";
 import { loadKnowledge } from "../src/knowledge.js";
 import { streamModel } from "../src/llm.js";
-import { sse, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseFunctionCall, withFakeOpenAI } from "./helpers/fake-openai.js";
 import { WordEmbeddings } from "./helpers/word-embeddings.js";
 
 process.env.OPENAI_API_KEY = "test-key";
@@ -17,15 +17,21 @@ const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url)
 // Real app, real retrieval and the real streamModel, with only the embeddings
 // and the OpenAI endpoint replaced. Returns what the model was sent and what
 // the browser would receive.
-async function ask(notesDir, question) {
+const replyOk = (_requests, res) => {
+  sse(res, ["ok"]);
+  res.end("data: [DONE]\n\n");
+};
+
+async function ask(notesDir, question, respond = replyOk) {
   const knowledge = await loadKnowledge(notesDir, new WordEmbeddings());
+  const requests = [];
   let sentToModel;
   let events;
   await withFakeOpenAI(
     (body, res) => {
+      requests.push(body);
       sentToModel = body.messages;
-      sse(res, ["ok"]);
-      res.end("data: [DONE]\n\n");
+      respond(requests, res);
     },
     async (configuration) => {
       const app = createApp({
@@ -52,7 +58,7 @@ async function ask(notesDir, question) {
       }
     }
   );
-  return { sentToModel, events };
+  return { sentToModel, events, requests };
 }
 
 test("a question about a note reaches the model with that note and names it as a source", async () => {
@@ -81,4 +87,33 @@ test("a note that tries to give instructions stays inside one escaped note block
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test("the model reads a whole note: the browser gets sources, reading, tokens and the note reaches the model", async () => {
+  const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
+    if (seen.length === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+    sse(res, ["Back on ", "Tuesday"]);
+    res.end("data: [DONE]\n\n");
+  });
+  assert.deepEqual(events.map((e) => e.event), ["sources", "reading", "token", "token", "done"]);
+  assert.equal(events[0].data.sources[0], "lisbon-trip.md");
+  assert.deepEqual(events[1].data, { source: "lisbon-trip.md" });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].functions[0].name, "read_note");
+  assert.equal(requests[1].functions, undefined);
+  const note = requests[1].messages.at(-1);
+  assert.equal(note.role, "function");
+  assert.match(note.content, /^<note source="lisbon-trip\.md">/);
+  assert.match(note.content, /Flights: out on Friday 12 May/);
+});
+
+test("a read_note call for a file outside the notes folder leaks nothing and sends no reading event", async () => {
+  const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
+    if (seen.length === 1) return sseFunctionCall(res, "read_note", ['{"source":"../package.json"}']);
+    sse(res, ["I could not read that."]);
+    res.end("data: [DONE]\n\n");
+  });
+  assert.deepEqual(events.map((e) => e.event), ["sources", "token", "done"]);
+  const answer = requests[1].messages.at(-1).content;
+  assert.ok(!answer.includes("notes-chat") && !answer.includes("workspaces"));
 });
