@@ -233,3 +233,44 @@ test("allows one tool round only: the follow-up request offers no functions and 
   assert.ok(requests[0].functions);
   assert.equal(requests[1].functions, undefined);
 });
+
+test("does not offer read_note when there is no way to read a note", async () => {
+  let body;
+  await withFakeOpenAI(
+    (b, res) => {
+      body = b;
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, configuration });
+    }
+  );
+  assert.equal(body.functions, undefined);
+  assert.doesNotMatch(body.messages[0].content, /read_note/);
+});
+
+test("waits for onRead before the model's answer is requested, so the reading status comes first", async () => {
+  const order = [];
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sse(res, ["Tuesday"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "when do we fly back?" }], (t) => order.push(`token ${t}`), {
+        notes: lisbon,
+        readNote,
+        onRead: async (source) => {
+          await new Promise((r) => setTimeout(r, 80));
+          order.push(`read ${source}`);
+        },
+        configuration,
+      });
+    }
+  );
+  assert.deepEqual(order, ["read lisbon-trip.md", "token Tuesday"]);
+});
