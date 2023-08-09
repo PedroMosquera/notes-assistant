@@ -43,3 +43,18 @@ test("cuts a very long note and says so", () => {
   assert.ok(text.length < 7000);
   assert.match(text, /\[note cut at 6000 characters\]/);
 });
+
+test("keeps exactly the first 6000 characters of a note and cuts only past that", () => {
+  const read = (text) => runTool("read_note", '{"source":"n.md"}', () => text).text;
+  const body = (out) => out.replace(/^<note source="n\.md">\n/, "").replace(/\n<\/note>$/, "");
+  assert.equal(body(read("a".repeat(6000))), "a".repeat(6000));
+  const cut = body(read("a".repeat(5999) + "bc"));
+  assert.equal(cut, `${"a".repeat(5999)}b\n[note cut at 6000 characters]`);
+});
+
+test("an empty note is still a note that was read", () => {
+  assert.deepEqual(runTool("read_note", '{"source":"empty.md"}', () => ""), {
+    text: '<note source="empty.md">\n\n</note>',
+    source: "empty.md",
+  });
+});
