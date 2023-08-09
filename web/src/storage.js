@@ -11,12 +11,13 @@ function cleanMessage(m) {
   return { role: m.role, content: m.content, sources: m.sources };
 }
 
+// Missing or blocked storage throws inside the try and reads as no conversation.
 // The saved text is untrusted: another tab, an old version or the user can
 // have changed it. Anything that does not fit the expected shape is dropped
 // whole rather than repaired.
 export function loadConversation(storage) {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (!raw || raw.length > MAX_CHARS) return [];
     const saved = JSON.parse(raw);
     if (saved?.version !== VERSION || !Array.isArray(saved.messages)) return [];
@@ -49,9 +50,9 @@ export function saveConversation(storage, messages) {
 
 export function clearConversation(storage) {
   try {
-    storage?.removeItem(STORAGE_KEY);
+    storage.removeItem(STORAGE_KEY);
   } catch {
-    // Storage that cannot be written holds nothing to remove.
+    // Blocked storage has nothing saved to remove.
   }
 }
 
