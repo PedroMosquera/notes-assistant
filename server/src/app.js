@@ -36,6 +36,11 @@ export function createApp({ stream, knowledge }) {
       Connection: "keep-alive",
     });
     res.flushHeaders();
+    // Every provider call is billed, so a browser that went away must stop them.
+    const abort = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) abort.abort();
+    });
     const send = (event, data) => {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
@@ -47,6 +52,7 @@ export function createApp({ stream, knowledge }) {
         notes,
         readNote: knowledge?.readNote,
         onRead: (source) => send("reading", { source }),
+        signal: abort.signal,
       });
       send("done", {});
     } catch (err) {

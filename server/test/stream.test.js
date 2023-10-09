@@ -274,3 +274,49 @@ test("waits for onRead before the model's answer is requested, so the reading st
   );
   assert.deepEqual(order, ["read lisbon-trip.md", "token Tuesday"]);
 });
+
+test("stops the provider request when the caller aborts", { timeout: 5000 }, async () => {
+  const controller = new AbortController();
+  let providerClosed;
+  const closed = new Promise((r) => (providerClosed = r));
+  await withFakeOpenAI(
+    (_body, res) => {
+      res.on("close", providerClosed);
+      sse(res, ["first"], { stall: true });
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "hi" }], () => controller.abort(), {
+          configuration,
+          signal: controller.signal,
+        })
+      );
+      await closed;
+    }
+  );
+});
+
+test("does not make the follow-up request when the caller aborts while the note is read", { timeout: 5000 }, async () => {
+  const controller = new AbortController();
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sse(res, ["billed"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
+          notes: lisbon,
+          readNote,
+          onRead: () => controller.abort(),
+          configuration,
+          signal: controller.signal,
+        })
+      );
+    }
+  );
+  assert.equal(requests, 1);
+});

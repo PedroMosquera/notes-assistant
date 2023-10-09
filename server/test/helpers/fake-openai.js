@@ -21,7 +21,7 @@ export async function withFakeOpenAI(behaviour, fn) {
 
 // Chunks carry the fields the real API sends on every event, because newer
 // langchain versions read index and finish_reason while assembling the reply.
-export const sse = (res, deltas) => {
+export const sse = (res, deltas, { stall = false } = {}) => {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const chunk = (delta, finish_reason = null) =>
     `data: ${JSON.stringify({
@@ -33,7 +33,7 @@ export const sse = (res, deltas) => {
     })}\n\n`;
   res.write(chunk({ role: "assistant", content: "" }));
   for (const d of deltas) res.write(chunk({ content: d }));
-  res.write(chunk({}, "stop"));
+  if (!stall) res.write(chunk({}, "stop"));
 };
 
 // Streams a function call the way the API does: the name first, then the

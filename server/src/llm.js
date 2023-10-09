@@ -28,7 +28,7 @@ function toChatMessages(messages, notes, tools) {
 // own model. A shared one would send tokens to whichever handler was set last.
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-export async function streamModel(messages, onToken, { notes, readNote, onRead, chat, configuration, timeout = REQUEST_TIMEOUT_MS } = {}) {
+export async function streamModel(messages, onToken, { notes, readNote, onRead, chat, configuration, signal, timeout = REQUEST_TIMEOUT_MS } = {}) {
   chat ??= new ChatOpenAI(
     {
       modelName: "gpt-3.5-turbo-16k-0613",
@@ -48,11 +48,13 @@ export async function streamModel(messages, onToken, { notes, readNote, onRead, 
   );
   const offerTool = Boolean(readNote && notes?.length);
   const conversation = toChatMessages(messages, notes, offerTool);
-  const reply = await chat.call(conversation, offerTool ? { functions: [READ_NOTE] } : undefined);
+  const reply = await chat.call(conversation, { signal, ...(offerTool && { functions: [READ_NOTE] }) });
   const call = reply.additional_kwargs?.function_call;
   if (!call) return;
+  signal?.throwIfAborted();
   const result = runTool(call.name, call.arguments, readNote);
   if (result.source) await onRead?.(result.source);
+  signal?.throwIfAborted();
   conversation.push(reply, new FunctionMessage(result.text, call.name));
-  await chat.call(conversation);
+  await chat.call(conversation, { signal });
 }

@@ -344,3 +344,34 @@ test("tells the browser which kind of failure it was without the provider's text
   }
   assert.deepEqual(codes, { 401: "auth", 429: "rate_limit", 502: "unavailable", 400: "unknown" });
 });
+
+test("tells the model call to stop when the browser goes away", { timeout: 5000 }, async () => {
+  let stopped = false;
+  const stream = async (_messages, onToken, options) => {
+    await onToken("partial");
+    await new Promise((resolve) => {
+      options.signal?.addEventListener("abort", () => {
+        stopped = true;
+        resolve();
+      });
+      setTimeout(resolve, 1000);
+    });
+  };
+  const server = createApp({ stream }).listen(0);
+  const controller = new AbortController();
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+      signal: controller.signal,
+    });
+    await res.body.getReader().read();
+    controller.abort();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(stopped, true);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
