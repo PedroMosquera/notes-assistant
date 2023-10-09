@@ -23,3 +23,12 @@ test("keeps a short note as one chunk and keeps notes apart", async () => {
     ]
   );
 });
+
+test("a heading stays with the text under it instead of ending the previous chunk", async () => {
+  const body = (word) => `${word} `.repeat(100).trim();
+  const text = `# Bread\n\n## Starter\n\n${body("feed")}\n\n## Baking\n\n${body("bake")}`;
+  const docs = await chunkNotes([{ source: "bread.md", text }]);
+  const baking = docs.find((d) => d.pageContent.includes("bake"));
+  assert.ok(baking.pageContent.startsWith("## Baking"), baking.pageContent.slice(0, 40));
+  assert.ok(!docs.some((d) => d.pageContent.trimEnd().endsWith("## Baking")));
+});

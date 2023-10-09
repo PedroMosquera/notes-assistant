@@ -1,6 +1,8 @@
 import { RecursiveCharacterTextSplitter } from "langchain/text_splitter";
 
-const splitter = new RecursiveCharacterTextSplitter({
+// The markdown separators try to cut at headings before paragraphs, so a
+// heading does not end up alone at the end of the previous chunk.
+const splitter = RecursiveCharacterTextSplitter.fromLanguage("markdown", {
   chunkSize: 800,
   chunkOverlap: 100,
 });
