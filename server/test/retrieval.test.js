@@ -44,3 +44,12 @@ test("always returns the best chunk even when it alone is over the budget", asyn
   const index = await buildIndex([{ source: "a.md", text: `trip ${"x".repeat(300)}` }], new WordEmbeddings());
   assert.equal((await retrieve(index, "trip", 6, 100)).length, 1);
 });
+
+test("returns the heading path of each chunk when the note has headings", async () => {
+  const filler = "unrelated ".repeat(60).trim();
+  const text = `# Bread\n\n## Oven\n\n${filler}\n\n## Starter\n\nFeed the sourdough starter daily. ${filler}`;
+  const index = await buildIndex([{ source: "bread.md", text }], new WordEmbeddings());
+  const [chunk] = await retrieve(index, "sourdough starter", 1);
+  assert.match(chunk.text, /sourdough/);
+  assert.equal(chunk.heading, "Bread > Starter");
+});

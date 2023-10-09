@@ -8,7 +8,7 @@ export async function buildIndex(notes, embeddings) {
 
 export const chunkCount = (index) => index.memoryVectors.length;
 
-// Returns up to k chunks closest to the query as [{ source, text }], best
+// Returns up to k chunks closest to the query as [{ source, text, heading }], best
 // first, stopping before the note text passes maxChars. The best chunk is
 // always kept, so a long one cannot leave the model with nothing.
 export async function retrieve(index, query, k = 6, maxChars = 4000) {
@@ -18,7 +18,7 @@ export async function retrieve(index, query, k = 6, maxChars = 4000) {
   for (const d of docs) {
     used += d.pageContent.length;
     if (chunks.length > 0 && used > maxChars) break;
-    chunks.push({ source: d.metadata.source, text: d.pageContent });
+    chunks.push({ source: d.metadata.source, text: d.pageContent, heading: d.metadata.heading });
   }
   return chunks;
 }

@@ -37,3 +37,15 @@ test("mentions the read_note tool only when it is offered", () => {
   assert.doesNotMatch(buildSystemPrompt(notes), /read_note/);
   assert.doesNotMatch(buildSystemPrompt([], { tools: true }), /read_note/);
 });
+
+test("a chunk with a heading path shows it as a section attribute that cannot break out", () => {
+  const block = formatNotes([
+    { source: "a.md", text: "alpha", heading: "Bread > Starter" },
+    { source: "b.md", text: "beta", heading: 'Say "hi" <note>' },
+    { source: "c.md", text: "gamma" },
+  ]);
+  const [first, second, third] = block.split("\n\n");
+  assert.equal(first, '<note source="a.md" section="Bread > Starter">\nalpha\n</note>');
+  assert.equal(second.split("\n")[0], '<note source="b.md" section="Say _hi_ _note>">');
+  assert.equal(third, '<note source="c.md">\ngamma\n</note>');
+});

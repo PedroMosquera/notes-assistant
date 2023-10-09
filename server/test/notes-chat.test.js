@@ -66,7 +66,7 @@ test("a question about a note reaches the model with that note and names it as a
   assert.deepEqual(events.map((e) => e.event), ["sources", "token", "done"]);
   assert.equal(events[0].data.sources[0], "lisbon-trip.md");
   assert.equal(sentToModel[0].role, "system");
-  assert.match(sentToModel[0].content, /<note source="lisbon-trip\.md">/);
+  assert.match(sentToModel[0].content, /<note source="lisbon-trip\.md" section="Lisbon trip">/);
   assert.match(sentToModel[0].content, /Flights: out on Friday 12 May/);
   assert.deepEqual(sentToModel[1], { role: "user", content: "When do we fly to Lisbon?" });
 });
