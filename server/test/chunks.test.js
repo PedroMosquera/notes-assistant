@@ -32,3 +32,30 @@ test("a heading stays with the text under it instead of ending the previous chun
   assert.ok(baking.pageContent.startsWith("## Baking"), baking.pageContent.slice(0, 40));
   assert.ok(!docs.some((d) => d.pageContent.trimEnd().endsWith("## Baking")));
 });
+
+const section = (word) => `${word} `.repeat(100).trim();
+
+test("each chunk records the path of headings it sits under", async () => {
+  const text = [
+    "# Bread",
+    "## Starter",
+    section("feed"),
+    "### Water",
+    section("water"),
+    "## Baking",
+    section("bake"),
+  ].join("\n\n");
+  const docs = await chunkNotes([{ source: "bread.md", text }]);
+  const headingOf = (word) => docs.find((d) => d.pageContent.includes(word)).metadata.heading;
+  assert.equal(headingOf("feed"), "Bread > Starter");
+  assert.equal(headingOf("water"), "Bread > Starter > Water");
+  assert.equal(headingOf("bake"), "Bread > Baking");
+});
+
+test("a chunk before any heading has no heading, and code comments are not headings", async () => {
+  const text = "Intro line.\n\n```sh\n# not a heading\n```\n\n## Real\n\n" + "body ".repeat(160).trim();
+  const docs = await chunkNotes([{ source: "n.md", text }]);
+  assert.equal(docs[0].metadata.heading, undefined);
+  assert.ok(docs.every((d) => d.metadata.heading === undefined || d.metadata.heading === "Real"));
+  assert.ok(docs.some((d) => d.metadata.heading === "Real"));
+});
