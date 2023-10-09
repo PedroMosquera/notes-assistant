@@ -3,7 +3,12 @@ import { chunkNotes } from "./chunks.js";
 
 export async function buildIndex(notes, embeddings) {
   const docs = await chunkNotes(notes);
-  return MemoryVectorStore.fromDocuments(docs, embeddings);
+  // The heading path is embedded with the chunk so a question about a section
+  // matches text that never repeats the section's name.
+  const texts = docs.map((d) => (d.metadata.heading ? `${d.metadata.heading}\n${d.pageContent}` : d.pageContent));
+  const store = new MemoryVectorStore(embeddings);
+  await store.addVectors(await embeddings.embedDocuments(texts), docs);
+  return store;
 }
 
 export const chunkCount = (index) => index.memoryVectors.length;

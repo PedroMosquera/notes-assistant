@@ -53,3 +53,20 @@ test("returns the heading path of each chunk when the note has headings", async 
   assert.match(chunk.text, /sourdough/);
   assert.equal(chunk.heading, "Bread > Starter");
 });
+
+test("the heading path counts when matching, but the text sent to the model stays unchanged", async () => {
+  const para = (word) => `${word} `.repeat(90).trim();
+  const text = `# Bread\n\n## Starter\n\n${para("flour")}\n\n${para("water")}\n\n${para("salt")}`;
+  const index = await buildIndex(
+    [
+      { source: "a-garden.md", text: "tomatoes basil frost" },
+      { source: "b-garden.md", text: "carrots peas rain" },
+      { source: "z-bread.md", text },
+    ],
+    new WordEmbeddings()
+  );
+  const chunks = await retrieve(index, "starter", 3);
+  assert.deepEqual(chunks.map((c) => c.source), ["z-bread.md", "z-bread.md", "z-bread.md"]);
+  const later = chunks.find((c) => !/starter/i.test(c.text));
+  assert.equal(later.heading, "Bread > Starter");
+});
