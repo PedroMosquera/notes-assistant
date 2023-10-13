@@ -60,6 +60,13 @@ export async function streamModel(messages, onToken, { notes, readNote, onRead, 
   const call = reply.additional_kwargs?.function_call;
   if (!call) return finish();
   signal?.throwIfAborted();
+  if (call.name !== READ_NOTE.name) {
+    // The name is the model's invention, and the API rejects a function
+    // message whose name is not valid, so the call is not echoed back.
+    conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
+    await chat.call(conversation, { signal });
+    return finish();
+  }
   const result = runTool(call.name, call.arguments, readNote);
   if (result.source) await onRead?.(result.source);
   signal?.throwIfAborted();

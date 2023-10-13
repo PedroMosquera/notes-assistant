@@ -335,3 +335,24 @@ test("fails instead of finishing quietly when the model sends no text", async ()
     }
   );
 });
+
+test("a call to a tool that does not exist is answered without echoing the invented name", async () => {
+  const requests = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) return sseFunctionCall(res, "web search!", ['{"q":"x"}']);
+      sse(res, ["From the notes."]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      const tokens = [];
+      await streamModel([{ role: "user", content: "hi" }], (t) => tokens.push(t), { notes: lisbon, readNote, configuration });
+      assert.deepEqual(tokens, ["From the notes."]);
+    }
+  );
+  const sent = JSON.stringify(requests[1].messages);
+  assert.ok(!sent.includes("web search"));
+  assert.deepEqual(requests[1].messages.map((m) => m.role), ["system", "user", "system"]);
+  assert.equal(requests[1].functions, undefined);
+});
