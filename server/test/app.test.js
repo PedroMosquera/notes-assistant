@@ -25,6 +25,7 @@ async function withServer(stream, fn, search, noteCount = 3, readNote) {
     return { status: res.status, type: res.headers.get("content-type"), text, events };
   };
   try {
+    post.url = url;
     post.notes = async () => (await fetch(`http://localhost:${server.address().port}/api/notes`)).json();
     await fn(post);
   } finally {
@@ -374,4 +375,29 @@ test("tells the model call to stop when the browser goes away", { timeout: 5000 
     server.closeAllConnections();
     server.close();
   }
+});
+
+test("accepts a full 12000 character conversation in multibyte text", async () => {
+  await withServer(reply("ok"), async (post) => {
+    const thread = Array.from({ length: 6 }, (_, i) => ({
+      role: i % 2 ? "user" : "assistant",
+      content: "\u65e5".repeat(2000),
+    }));
+    assert.equal((await post({ messages: thread })).status, 200);
+  });
+});
+
+test("answers an oversized or malformed body with a JSON error", async () => {
+  await withServer(reply("ok"), async (post) => {
+    const send = (body) =>
+      fetch(post.url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    const big = await send(JSON.stringify({ messages: [user("a".repeat(70_000))] }));
+    assert.equal(big.status, 413);
+    assert.match(big.headers.get("content-type"), /application\/json/);
+    assert.ok((await big.json()).error);
+    const bad = await send("{not json");
+    assert.equal(bad.status, 400);
+    assert.match(bad.headers.get("content-type"), /application\/json/);
+    assert.ok((await bad.json()).error);
+  });
 });

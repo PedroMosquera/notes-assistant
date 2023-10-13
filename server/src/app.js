@@ -13,7 +13,9 @@ function searchQuery(messages) {
 
 export function createApp({ stream, knowledge }) {
   const app = express();
-  app.use(express.json({ limit: "16kb" }));
+  // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
+// escaping and field names, so the body limit is well above the message limit.
+app.use(express.json({ limit: "64kb" }));
 
   app.get("/api/notes", (_req, res) => {
     res.json({ noteCount: knowledge?.noteCount ?? 0 });
@@ -61,6 +63,14 @@ export function createApp({ stream, knowledge }) {
     } finally {
       res.end();
     }
+  });
+
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large." });
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: "The request could not be read." });
+    console.error("request failed:", err.name);
+    res.status(500).json({ error: "The server failed to handle the request." });
   });
 
   return app;
