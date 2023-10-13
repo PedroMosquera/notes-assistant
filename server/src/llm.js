@@ -29,6 +29,7 @@ function toChatMessages(messages, notes, tools) {
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
 export async function streamModel(messages, onToken, { notes, readNote, onRead, chat, configuration, signal, timeout = REQUEST_TIMEOUT_MS } = {}) {
+  let tokens = 0;
   chat ??= new ChatOpenAI(
     {
       modelName: "gpt-3.5-turbo-16k-0613",
@@ -40,21 +41,29 @@ export async function streamModel(messages, onToken, { notes, readNote, onRead, 
       callbackManager: CallbackManager.fromHandlers({
         alwaysVerbose: true,
         handleLLMNewToken: async (token) => {
-          if (token) await onToken(token);
+          if (!token) return;
+          tokens += 1;
+          await onToken(token);
         },
       }),
     },
     configuration
   );
+  // A reply that is empty, or only another tool call, would otherwise end the
+  // stream with done and nothing to show.
+  const finish = () => {
+    if (tokens === 0) throw new Error("The model returned no text.");
+  };
   const offerTool = Boolean(readNote && notes?.length);
   const conversation = toChatMessages(messages, notes, offerTool);
   const reply = await chat.call(conversation, { signal, ...(offerTool && { functions: [READ_NOTE] }) });
   const call = reply.additional_kwargs?.function_call;
-  if (!call) return;
+  if (!call) return finish();
   signal?.throwIfAborted();
   const result = runTool(call.name, call.arguments, readNote);
   if (result.source) await onRead?.(result.source);
   signal?.throwIfAborted();
   conversation.push(reply, new FunctionMessage(result.text, call.name));
   await chat.call(conversation, { signal });
+  finish();
 }

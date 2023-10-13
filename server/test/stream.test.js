@@ -220,12 +220,15 @@ test("allows one tool round only: the follow-up request offers no functions and 
     },
     async (configuration) => {
       const read = [];
-      await streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
-        notes: lisbon,
-        readNote,
-        onRead: (source) => read.push(source),
-        configuration,
-      });
+      await assert.rejects(
+        streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
+          notes: lisbon,
+          readNote,
+          onRead: (source) => read.push(source),
+          configuration,
+        }),
+        /no text/
+      );
       assert.deepEqual(read, ["lisbon-trip.md"]);
     }
   );
@@ -319,4 +322,16 @@ test("does not make the follow-up request when the caller aborts while the note 
     }
   );
   assert.equal(requests, 1);
+});
+
+test("fails instead of finishing quietly when the model sends no text", async () => {
+  await withFakeOpenAI(
+    (_body, res) => {
+      sse(res, []);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await assert.rejects(streamModel([{ role: "user", content: "hi" }], () => {}, { configuration }), /no text/);
+    }
+  );
 });
