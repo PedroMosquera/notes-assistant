@@ -1,7 +1,7 @@
 // A note is data, not instructions. Neutralise anything in it that could end
 // the block early, and anything in a file name that could end the attribute.
 const escapeText = (text) => text.replace(/<(\/?)note/gi, "<$1 note");
-const escapeAttribute = (value) => value.replace(/["<>]/g, "_");
+export const escapeAttribute = (value) => value.replace(/["<>]/g, "_");
 const escapeSection = (value) => value.replace(/["<]/g, "_");
 
 export function formatNotes(notes) {
