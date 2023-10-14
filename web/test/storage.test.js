@@ -54,7 +54,7 @@ test("keeps only role, content and sources of each message", () => {
 });
 
 test("ignores a saved conversation that is far too large", () => {
-  const many = Array.from({ length: 101 }, (_, i) => (i % 2 ? assistant("ok") : user("hi")));
+  const many = Array.from({ length: 21 }, (_, i) => (i % 2 ? assistant("ok") : user("hi")));
   assert.deepEqual(loadConversation(fakeStorage(stored(many))), []);
   const huge = [user("a".repeat(200_000))];
   assert.deepEqual(loadConversation(fakeStorage(stored(huge))), []);
@@ -139,5 +139,25 @@ test("finds no browser storage when the runtime has none or refuses access", () 
     assert.equal(browserStorage(), storage);
   } finally {
     delete globalThis.localStorage;
+  }
+});
+
+const thread = (n, text) => Array.from({ length: n }, (_, i) => (i % 2 ? assistant(text) : user(text)));
+
+test("stores only a conversation the server would accept: 20 messages and 12000 characters", () => {
+  const ok = thread(20, "hi");
+  assert.deepEqual(loadConversation(fakeStorage(stored(ok))), ok);
+  assert.deepEqual(loadConversation(fakeStorage(stored(thread(21, "hi")))), []);
+  const full = thread(6, "a".repeat(2000));
+  assert.deepEqual(loadConversation(fakeStorage(stored(full))), full);
+  assert.deepEqual(loadConversation(fakeStorage(stored(thread(6, "a".repeat(2001))))), []);
+  assert.deepEqual(loadConversation(fakeStorage(stored([user("a".repeat(2001))]))), []);
+});
+
+test("does not save a conversation the server would refuse and removes the older copy", () => {
+  for (const messages of [thread(21, "hi"), thread(6, "a".repeat(2001))]) {
+    const storage = fakeStorage(stored([user("hi")]));
+    assert.equal(saveConversation(storage, messages), false);
+    assert.equal(storage.getItem(STORAGE_KEY), null);
   }
 });
