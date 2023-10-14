@@ -80,7 +80,7 @@ test("saves only complete messages and drops fields that are not part of the sha
   const storage = fakeStorage();
   saveConversation(storage, [
     user("hi"),
-    { role: "assistant", content: "ok", reading: "a.md", partial: true },
+    { role: "assistant", content: "ok", reading: "a.md" },
     { role: "assistant", content: "" },
   ]);
   assert.deepEqual(loadConversation(storage), [user("hi"), assistant("ok")]);
@@ -160,4 +160,10 @@ test("does not save a conversation the server would refuse and removes the older
     assert.equal(saveConversation(storage, messages), false);
     assert.equal(storage.getItem(STORAGE_KEY), null);
   }
+});
+
+test("a cut-off reply is not saved as if it were complete", () => {
+  const storage = fakeStorage();
+  saveConversation(storage, [user("hi"), { ...assistant("The answer starts"), partial: true }]);
+  assert.deepEqual(loadConversation(storage), [user("hi")]);
 });

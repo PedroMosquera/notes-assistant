@@ -79,7 +79,10 @@ export default function App() {
     } catch (err) {
       if (id !== conversation.current) return;
       if (err.name === "AbortError") {
-        setMessages((prev) => (prev[prev.length - 1].content ? prev : history));
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          return last.content ? [...prev.slice(0, -1), { ...last, partial: true }] : history;
+        });
         setStatus("idle");
         return;
       }
