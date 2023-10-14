@@ -10,7 +10,8 @@ import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, runTool } from "./tools.js";
 
 // Without a limit, a provider that never answers holds the browser's request
-// open until the user gives up.
+// open until the user gives up. The limit is for the whole request, tool
+// rounds included.
 const REQUEST_TIMEOUT_MS = 60_000;
 
 function toChatMessages(messages, notes, tools) {
@@ -24,11 +25,32 @@ function toChatMessages(messages, notes, tools) {
   ];
 }
 
+export async function streamModel(messages, onToken, { signal: caller, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (caller?.aborted) abort();
+  caller?.addEventListener("abort", abort, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    abort();
+  }, timeout);
+  try {
+    await runConversation(messages, onToken, { ...options, timeout, signal: controller.signal });
+  } catch (err) {
+    if (timedOut) throw Object.assign(new Error("The model took too long to answer."), { code: "ETIMEDOUT" });
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener("abort", abort);
+  }
+}
+
 // The token callback is bound to the model instance, so each request gets its
 // own model. A shared one would send tokens to whichever handler was set last.
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-export async function streamModel(messages, onToken, { notes, readNote, onRead, chat, configuration, signal, timeout = REQUEST_TIMEOUT_MS } = {}) {
+async function runConversation(messages, onToken, { notes, readNote, onRead, chat, configuration, signal, timeout }) {
   let tokens = 0;
   chat ??= new ChatOpenAI(
     {

@@ -356,3 +356,40 @@ test("a call to a tool that does not exist is answered without echoing the inven
   assert.deepEqual(requests[1].messages.map((m) => m.role), ["system", "user", "system"]);
   assert.equal(requests[1].functions, undefined);
 });
+
+test("gives up on a provider that stalls after the first chunk", { timeout: 5000 }, async () => {
+  await withFakeOpenAI(
+    (_body, res) => sse(res, ["first"], { stall: true }),
+    async (configuration) => {
+      const tokens = [];
+      await assert.rejects(
+        streamModel([{ role: "user", content: "hi" }], (t) => tokens.push(t), { configuration, timeout: 300 })
+      );
+      assert.deepEqual(tokens, ["first"]);
+    }
+  );
+});
+
+test("one deadline covers both rounds of a tool call, not each round on its own", { timeout: 5000 }, async () => {
+  let requests = 0;
+  await withFakeOpenAI(
+    async (_body, res) => {
+      requests += 1;
+      await new Promise((r) => setTimeout(r, 300));
+      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sse(res, ["late"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
+          notes: lisbon,
+          readNote,
+          configuration,
+          timeout: 500,
+        }),
+        { code: "ETIMEDOUT" }
+      );
+    }
+  );
+});
