@@ -5,6 +5,21 @@ export class ServerError extends Error {
   }
 }
 
+// The server answers a refused request with JSON, but a proxy or a limit
+// can answer with HTML or nothing, and that must not turn into a parse error.
+export async function errorFromResponse(res) {
+  const retryable = res.status >= 500;
+  try {
+    const data = await res.json();
+    if (typeof data?.error === "string") return new ServerError(data.error, retryable ? "unavailable" : "request");
+  } catch {
+    // not JSON
+  }
+  return retryable
+    ? new ServerError("The server could not handle the request. Try again.", "unavailable")
+    : new ServerError("The server refused the request.", "request");
+}
+
 // Only ServerError text is shown as is: it was written by the server for the
 // user. Other errors come from the browser and read as noise.
 export function describeError(err) {

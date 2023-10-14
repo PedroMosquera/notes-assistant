@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ServerError, describeError } from "../src/failure.js";
+import { ServerError, describeError, errorFromResponse } from "../src/failure.js";
 
 test("offers Retry when trying again can work", () => {
   for (const code of ["rate_limit", "unavailable", "unknown"]) {
@@ -32,4 +32,24 @@ test("a network failure in the browser gets its own text and Retry", () => {
 test("anything else gets a generic text instead of the raw error message", () => {
   const shown = describeError(new SyntaxError("Unexpected token < in JSON at position 0"));
   assert.deepEqual(shown, { text: "Something went wrong. Try again.", retry: true });
+});
+
+test("uses the server's JSON reason for a refused request", async () => {
+  const res = new Response(JSON.stringify({ error: "The conversation is too long." }), { status: 400 });
+  const err = await errorFromResponse(res);
+  assert.deepEqual(describeError(err), { text: "The conversation is too long.", retry: false });
+});
+
+test("a 4xx with a body that is not JSON is a request error without Retry", async () => {
+  const err = await errorFromResponse(new Response("<html>Payload Too Large</html>", { status: 413 }));
+  const shown = describeError(err);
+  assert.equal(shown.retry, false);
+  assert.ok(!shown.text.includes("<html>"));
+});
+
+test("a 5xx with a body that is not JSON can be retried", async () => {
+  const err = await errorFromResponse(new Response("Bad gateway", { status: 502 }));
+  const shown = describeError(err);
+  assert.equal(shown.retry, true);
+  assert.ok(!shown.text.includes("Bad gateway"));
 });

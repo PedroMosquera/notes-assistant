@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyText } from "./clipboard.js";
-import { ServerError, describeError } from "./failure.js";
+import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -49,10 +49,7 @@ export default function App() {
         body: JSON.stringify({ messages: history.map(({ role, content }) => ({ role, content })) }),
         signal: controller.current.signal,
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new ServerError(data.error || "Request failed.", "request");
-      }
+      if (!res.ok) throw await errorFromResponse(res);
       for await (const { event, data } of readEvents(res.body)) {
         if (id !== conversation.current) return;
         if (event === "token") {
