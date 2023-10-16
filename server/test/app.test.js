@@ -273,10 +273,10 @@ test("searches with the last two user messages so a follow-up keeps its topic", 
 
 test("reports how many notes are loaded, or zero without a notes folder", async () => {
   await withServer(reply("x"), async (post) => {
-    assert.deepEqual(await post.notes(), { noteCount: 5 });
+    assert.deepEqual(await post.notes(), { noteCount: 5, state: "ready" });
   }, async () => [], 5);
   await withServer(reply("x"), async (post) => {
-    assert.deepEqual(await post.notes(), { noteCount: 0 });
+    assert.deepEqual(await post.notes(), { noteCount: 0, state: "off" });
   });
 });
 
@@ -400,4 +400,57 @@ test("answers an oversized or malformed body with a JSON error", async () => {
     assert.match(bad.headers.get("content-type"), /application\/json/);
     assert.ok((await bad.json()).error);
   });
+});
+
+test("while the notes are indexing the app reports it and chats without them", async () => {
+  const notes = { state: "indexing", knowledge: null };
+  const seen = [];
+  const server = createApp({
+    stream: async (_m, onToken, options) => {
+      seen.push(options.notes);
+      await onToken("plain");
+    },
+    notes,
+  }).listen(0);
+  const base = `http://localhost:${server.address().port}/api`;
+  const chat = () =>
+    fetch(`${base}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+    }).then((r) => r.text());
+  try {
+    assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 0, state: "indexing" });
+    const text = await chat();
+    assert.ok(!text.includes("event: sources"));
+    assert.deepEqual(seen[0], []);
+
+    const searched = [];
+    notes.state = "ready";
+    notes.knowledge = {
+      noteCount: 4,
+      search: async (q) => {
+        searched.push(q);
+        return [{ source: "a.md", text: "alpha" }];
+      },
+    };
+    assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 4, state: "ready" });
+    assert.match(await chat(), /event: sources/);
+    assert.deepEqual(searched, ["hi"]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("reports a failed load or no notes folder with a zero count", async () => {
+  for (const [state, expected] of [["failed", "failed"], ["off", "off"]]) {
+    const server = createApp({ stream: reply("x"), notes: { state, knowledge: null } }).listen(0);
+    try {
+      const res = await fetch(`http://localhost:${server.address().port}/api/notes`);
+      assert.deepEqual(await res.json(), { noteCount: 0, state: expected });
+    } finally {
+      server.close();
+    }
+  }
 });

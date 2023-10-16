@@ -1,5 +1,6 @@
 import express from "express";
 import { describeFailure } from "./failure.js";
+import { readyNotes } from "./knowledge-state.js";
 import { parseMessages } from "./messages.js";
 
 // A follow-up like "and back?" only makes sense with the question before it.
@@ -11,19 +12,22 @@ function searchQuery(messages) {
     .join("\n");
 }
 
-export function createApp({ stream, knowledge }) {
+// notes is { state, knowledge } and may change while the server runs. A
+// knowledge that is already loaded can be passed on its own.
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge) }) {
   const app = express();
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
 // escaping and field names, so the body limit is well above the message limit.
 app.use(express.json({ limit: "64kb" }));
 
   app.get("/api/notes", (_req, res) => {
-    res.json({ noteCount: knowledge?.noteCount ?? 0 });
+    res.json({ noteCount: holder.knowledge?.noteCount ?? 0, state: holder.state });
   });
 
   app.post("/api/chat", async (req, res) => {
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });
+    const knowledge = holder.knowledge;
     let notes = [];
     if (knowledge) {
       try {
