@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { indexInBackground, readyNotes } from "../src/knowledge-state.js";
+
+test("is indexing while the load runs, then ready with the knowledge", async () => {
+  let finish;
+  const knowledge = { noteCount: 2 };
+  const notes = indexInBackground(() => new Promise((r) => (finish = r)));
+  assert.equal(notes.state, "indexing");
+  assert.equal(notes.knowledge, null);
+  finish(knowledge);
+  await notes.settled;
+  assert.equal(notes.state, "ready");
+  assert.equal(notes.knowledge, knowledge);
+});
+
+test("a failed load is failed, keeps no knowledge and logs only the error type", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const err = new Error("Incorrect API key provided: sk-secret-123");
+  err.response = { status: 401 };
+  const notes = indexInBackground(() => Promise.reject(err));
+  await notes.settled;
+  assert.equal(notes.state, "failed");
+  assert.equal(notes.knowledge, null);
+  const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
+  assert.ok(!line.includes("sk-secret-123"));
+  assert.match(line, /401/);
+});
+
+test("a load that throws before returning a promise is failed too", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const notes = indexInBackground(() => {
+    throw new Error("boom");
+  });
+  await notes.settled;
+  assert.equal(notes.state, "failed");
+});
+
+test("readyNotes wraps an already loaded knowledge, or none", () => {
+  const knowledge = { noteCount: 1 };
+  assert.deepEqual([readyNotes(knowledge).state, readyNotes(knowledge).knowledge], ["ready", knowledge]);
+  assert.deepEqual([readyNotes(null).state, readyNotes(null).knowledge], ["off", null]);
+});
