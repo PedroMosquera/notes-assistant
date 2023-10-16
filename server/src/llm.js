@@ -85,11 +85,13 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   if (call.name !== READ_NOTE.name) {
     // The name is the model's invention, and the API rejects a function
     // message whose name is not valid, so the call is not echoed back.
+    console.error("tool call refused: unknown tool");
     conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
     await chat.call(conversation, { signal });
     return finish();
   }
   const result = runTool(call.name, call.arguments, readNote);
+  if (result.reason) console.error("tool call refused:", result.reason);
   if (result.source) await onRead?.(result.source);
   signal?.throwIfAborted();
   conversation.push(reply, new FunctionMessage(result.text, call.name));

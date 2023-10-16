@@ -393,3 +393,39 @@ test("one deadline covers both rounds of a tool call, not each round on its own"
     }
   );
 });
+
+test("logs why a tool call was refused but not its arguments", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"/secret/sk-12345.md"}']);
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, readNote, configuration });
+    }
+  );
+  const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
+  assert.match(line, /tool call refused: no such note/);
+  assert.ok(!line.includes("sk-12345"));
+});
+
+test("logs a call to a tool that does not exist", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      if (requests === 1) return sseFunctionCall(res, "web_search", ["{}"]);
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, readNote, configuration });
+    }
+  );
+  assert.match(logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n"), /tool call refused: unknown tool/);
+});

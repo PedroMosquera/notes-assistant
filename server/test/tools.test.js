@@ -58,3 +58,12 @@ test("an empty note is still a note that was read", () => {
     source: "empty.md",
   });
 });
+
+test("names the reason a call was refused, without echoing its arguments", () => {
+  const reason = (name, args) => runTool(name, args, readNote).reason;
+  assert.equal(reason("delete_note", '{"source":"a.md"}'), "unknown tool");
+  assert.equal(reason("read_note", "not json"), "arguments are not JSON");
+  assert.equal(reason("read_note", '{"source":7}'), "no path");
+  assert.equal(reason("read_note", '{"source":"missing.md"}'), "no such note");
+  assert.equal(reason("read_note", '{"source":"a.md"}'), undefined);
+});

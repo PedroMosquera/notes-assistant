@@ -16,19 +16,23 @@ export const READ_NOTE = {
 };
 
 // Runs a model-requested tool call. The model's arguments are untrusted, so
-// every failure becomes a short message for the model instead of an exception.
+// every failure becomes a short message for the model instead of an exception,
+// plus a reason for the server log (never the arguments, which are untrusted).
 export function runTool(name, rawArgs, readNote) {
-  if (name !== READ_NOTE.name) return { text: "Unknown tool." };
+  if (name !== READ_NOTE.name) return { text: "Unknown tool.", reason: "unknown tool" };
   let args;
   try {
     args = JSON.parse(rawArgs);
   } catch {
-    return { text: "The arguments were not valid JSON." };
+    return { text: "The arguments were not valid JSON.", reason: "arguments are not JSON" };
   }
-  if (typeof args?.source !== "string") return { text: "A note path is required." };
+  if (typeof args?.source !== "string") return { text: "A note path is required.", reason: "no path" };
   const text = readNote(args.source);
   if (text === undefined) {
-    return { text: "There is no note with that path. Use a path from the notes you were given." };
+    return {
+      text: "There is no note with that path. Use a path from the notes you were given.",
+      reason: "no such note",
+    };
   }
   const shown =
     text.length > MAX_NOTE_CHARS
