@@ -3,6 +3,7 @@ import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
+import { describeNotes, isIndexing } from "./notes.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -14,15 +15,21 @@ export default function App() {
   const end = useRef(null);
   const input = useRef(null);
   const controller = useRef(null);
-  const [noteCount, setNoteCount] = useState(null);
+  const [notesInfo, setNotesInfo] = useState(null);
   const [copied, setCopied] = useState({ index: -1, ok: true });
 
   useEffect(() => {
-    fetch("/api/notes")
-      .then((res) => res.json())
-      .then((data) => setNoteCount(data.noteCount))
-      .catch(() => setNoteCount(null));
-  }, []);
+    if (notesInfo !== null && !isIndexing(notesInfo)) return;
+    const timer = setTimeout(
+      () =>
+        fetch("/api/notes")
+          .then((res) => res.json())
+          .then(setNotesInfo)
+          .catch(() => setNotesInfo({ state: "unknown", noteCount: 0 })),
+      notesInfo === null ? 0 : 1500
+    );
+    return () => clearTimeout(timer);
+  }, [notesInfo]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -115,13 +122,7 @@ export default function App() {
       <header className="bar">
         <div>
           <h1>Notes chat</h1>
-          {noteCount !== null && (
-            <p className="status">
-              {noteCount > 0
-                ? `${noteCount} ${noteCount === 1 ? "note" : "notes"} loaded`
-                : "No notes loaded. Replies come from the model alone."}
-            </p>
-          )}
+          {describeNotes(notesInfo) && <p className="status">{describeNotes(notesInfo)}</p>}
         </div>
         {messages.length > 0 && (
           <button
