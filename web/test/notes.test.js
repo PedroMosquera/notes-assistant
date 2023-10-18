@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeNotes, isIndexing } from "../src/notes.js";
+import { describeNotes, emptyThreadText, isIndexing } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -32,5 +32,14 @@ test("only the indexing state is polled again", () => {
   assert.equal(isIndexing({ state: "indexing" }), true);
   for (const info of [{ state: "ready" }, { state: "failed" }, { state: "off" }, null]) {
     assert.equal(isIndexing(info), false);
+  }
+});
+
+test("the empty conversation says what to ask, depending on whether notes are there", () => {
+  assert.match(emptyThreadText({ state: "ready", noteCount: 3 }), /Ask a question about your notes/);
+  assert.match(emptyThreadText({ state: "ready", noteCount: 3 }), /name the notes/);
+  assert.match(emptyThreadText({ state: "indexing", noteCount: 0 }), /once they are indexed/);
+  for (const info of [{ state: "off", noteCount: 0 }, { state: "failed", noteCount: 0 }, { state: "ready", noteCount: 0 }, null]) {
+    assert.match(emptyThreadText(info), /NOTES_DIR/);
   }
 });

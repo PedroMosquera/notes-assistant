@@ -3,7 +3,7 @@ import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
-import { describeNotes, isIndexing } from "./notes.js";
+import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -141,6 +141,7 @@ export default function App() {
           </button>
         )}
       </header>
+      {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
       <ol className="thread" role="log" aria-live="polite" aria-label="Conversation">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>

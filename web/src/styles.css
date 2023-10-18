@@ -55,6 +55,11 @@ h1 {
   color: var(--muted);
 }
 
+.empty {
+  margin: 2rem 0;
+  color: var(--muted);
+}
+
 .link {
   font: inherit;
   padding: 0;

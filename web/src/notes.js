@@ -12,3 +12,9 @@ export function describeNotes(info) {
 }
 
 export const isIndexing = (info) => info?.state === "indexing";
+
+export function emptyThreadText(info) {
+  if (info?.state === "indexing") return "Ask anything. Your notes will be used once they are indexed.";
+  if (info?.noteCount > 0) return "Ask a question about your notes. Replies name the notes they used.";
+  return "Ask anything. Set NOTES_DIR on the server to chat over your markdown notes.";
+}
