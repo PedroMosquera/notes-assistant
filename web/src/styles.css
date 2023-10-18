@@ -1,8 +1,16 @@
 :root {
+  --text: #1c1c1e;
+  --bg: #fafaf8;
+  --muted: #5c5c57;
+  --accent: #2b4c7e;
+  --on-accent: #ffffff;
+  --border: #c9c9c4;
+  --assistant-bg: #ecece7;
+  --error: #9b2c2c;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
-  color: #1c1c1e;
-  background: #fafaf8;
+  color: var(--text);
+  background: var(--bg);
 }
 
 body {
@@ -30,7 +38,7 @@ h1 {
 .status {
   margin: 0.15rem 0 0;
   font-size: 0.85rem;
-  color: #5c5c57;
+  color: var(--muted);
 }
 
 .link {
@@ -38,7 +46,7 @@ h1 {
   padding: 0;
   border: 0;
   background: none;
-  color: #2b4c7e;
+  color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -49,13 +57,13 @@ h1 {
   position: sticky;
   bottom: 0;
   padding: 0.5rem 0 1rem;
-  background: #fafaf8;
+  background: var(--bg);
 }
 
 .ask textarea {
   font: inherit;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #c9c9c4;
+  border: 1px solid var(--border);
   border-radius: 6px;
   resize: vertical;
 }
@@ -66,8 +74,8 @@ h1 {
   padding: 0.4rem 1rem;
   border: 0;
   border-radius: 6px;
-  background: #2b4c7e;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   cursor: pointer;
 }
 
@@ -93,21 +101,21 @@ h1 {
 
 .message.user {
   justify-self: end;
-  background: #2b4c7e;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .sources {
   display: block;
   margin-top: 0.4rem;
   font-size: 0.8rem;
-  color: #5c5c57;
+  color: var(--muted);
 }
 
 .reading {
   font-size: 0.9rem;
   font-style: italic;
-  color: #5c5c57;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
@@ -118,24 +126,24 @@ h1 {
 }
 
 .message.partial {
-  border: 1px dashed #9b2c2c;
+  border: 1px dashed var(--error);
 }
 
 .message.assistant {
   justify-self: start;
-  background: #ecece7;
+  background: var(--assistant-bg);
 }
 
 .error {
   margin-top: 1.5rem;
-  color: #9b2c2c;
+  color: var(--error);
 }
 
 .error button {
   font: inherit;
   margin-left: 0.5rem;
   padding: 0.1rem 0.6rem;
-  border: 1px solid #9b2c2c;
+  border: 1px solid var(--error);
   border-radius: 6px;
   background: transparent;
   color: inherit;
