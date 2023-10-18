@@ -7,10 +7,24 @@
   --border: #c9c9c4;
   --assistant-bg: #ecece7;
   --error: #9b2c2c;
+  color-scheme: light dark;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e8e8e3;
+    --bg: #17181a;
+    --muted: #a6a6a0;
+    --accent: #8db3ea;
+    --on-accent: #10151c;
+    --border: #4a4b4f;
+    --assistant-bg: #26272a;
+    --error: #f09a9a;
+  }
 }
 
 body {
@@ -65,6 +79,8 @@ h1 {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
   resize: vertical;
 }
 

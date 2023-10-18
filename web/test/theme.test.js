@@ -41,3 +41,12 @@ function checkPalette(palette, label) {
 test("the light palette keeps text readable on every background it is used on", () => {
   checkPalette(tokens(css.slice(css.indexOf(":root"), css.indexOf("}"))), "light");
 });
+
+test("a dark palette for prefers-color-scheme keeps the same names and stays readable", () => {
+  const start = css.indexOf("@media (prefers-color-scheme: dark)");
+  assert.ok(start !== -1, "no dark color scheme block");
+  const light = tokens(css.slice(css.indexOf(":root"), css.indexOf("}")));
+  const dark = tokens(css.slice(start, css.indexOf("\n}\n", start)));
+  assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort());
+  checkPalette(dark, "dark");
+});
