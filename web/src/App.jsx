@@ -4,6 +4,7 @@ import { browserStorage, clearConversation, loadConversation, saveConversation }
 import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
+import { keyboardHint } from "./hints.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -169,6 +170,7 @@ export default function App() {
           ref={input}
           rows={3}
           maxLength={2000}
+          aria-describedby="hint"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -179,6 +181,7 @@ export default function App() {
             }
           }}
         />
+        <p id="hint" className="hint">{keyboardHint(status)}</p>
         {status === "loading" ? (
           <button type="button" onClick={() => controller.current.abort()}>
             Stop

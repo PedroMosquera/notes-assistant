@@ -89,6 +89,12 @@ h1 {
   resize: vertical;
 }
 
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .ask button {
   justify-self: end;
   font: inherit;
