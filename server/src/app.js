@@ -14,8 +14,13 @@ function searchQuery(messages) {
 
 // notes is { state, knowledge } and may change while the server runs. A
 // knowledge that is already loaded can be passed on its own.
-export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge) }) {
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {} }) {
   const app = express();
+  app.use((req, res, next) => {
+    const started = Date.now();
+    res.on("finish", () => log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`));
+    next();
+  });
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
 // escaping and field names, so the body limit is well above the message limit.
 app.use(express.json({ limit: "64kb" }));

@@ -33,6 +33,6 @@ const notes = process.env.NOTES_DIR
   : readyNotes(null);
 
 const port = process.env.PORT || 3001;
-createApp({ stream: streamModel, notes }).listen(port, () => {
+createApp({ stream: streamModel, notes, log: console.log }).listen(port, () => {
   console.log(`server listening on ${port}`);
 });

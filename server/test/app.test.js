@@ -454,3 +454,28 @@ test("reports a failed load or no notes folder with a zero count", async () => {
     }
   }
 });
+
+test("logs one line per request with method, path, status and time, never the body or query", async () => {
+  const lines = [];
+  const server = createApp({ stream: reply("secret answer"), log: (line) => lines.push(line) }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  try {
+    await fetch(`${base}/api/notes?token=abc123`);
+    const res = await fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("my private question")] }),
+    });
+    await res.text();
+    await fetch(`${base}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    await new Promise((r) => setTimeout(r, 50));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], /^GET \/api\/notes 200 \d+ms$/);
+  assert.match(lines[1], /^POST \/api\/chat 200 \d+ms$/);
+  assert.match(lines[2], /^POST \/api\/chat 400 \d+ms$/);
+  assert.ok(!lines.join("\n").match(/abc123|private|secret/));
+});
