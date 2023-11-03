@@ -11,6 +11,7 @@ const { streamModel } = await import("./llm.js");
 const { loadKnowledge } = await import("./knowledge.js");
 const { OpenAIEmbeddings } = await import("langchain/embeddings/openai");
 const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
+const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
 
 const EMBEDDING_MODEL = "text-embedding-ada-002";
@@ -33,6 +34,7 @@ const notes = process.env.NOTES_DIR
   : readyNotes(null);
 
 const port = process.env.PORT || 3001;
-createApp({ stream: streamModel, notes, log: console.log }).listen(port, () => {
+const server = createApp({ stream: streamModel, notes, log: console.log }).listen(port, () => {
   console.log(`server listening on ${port}`);
 });
+shutdownOnSignal(server);
