@@ -24,7 +24,7 @@ const notes = process.env.NOTES_DIR
       const knowledge = await loadKnowledge(
         path.resolve(root, process.env.NOTES_DIR),
         cachedEmbeddings(
-          new OpenAIEmbeddings({ modelName: EMBEDDING_MODEL }),
+          new OpenAIEmbeddings({ modelName: EMBEDDING_MODEL, maxRetries: 2, timeout: 30_000 }),
           path.join(cacheDir, "embeddings.json"),
           EMBEDDING_MODEL
         )
