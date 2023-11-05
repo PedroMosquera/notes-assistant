@@ -4,7 +4,7 @@ import { browserStorage, clearConversation, loadConversation, saveConversation }
 import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
-import { keyboardHint } from "./hints.js";
+import { keyboardHint, placeholderText } from "./hints.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -146,7 +146,7 @@ export default function App() {
       <ol className="thread" role="log" aria-live="polite" aria-label="Conversation">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
-            {m.content || (m.reading && <span className="reading">Reading {m.reading}</span>)}
+            {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
               <button type="button" className="link copy" onClick={() => copy(i, m.content)}>
