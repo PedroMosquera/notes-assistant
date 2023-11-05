@@ -15,7 +15,7 @@ cp .env.example .env
 
 Put your OpenAI API key in `.env`. The key stays on the server and is never sent to the browser.
 
-To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks, hidden files and files over 1 MB are ignored. Embeddings are cached in `.cache/embeddings.json` by content, so restarting does not embed unchanged notes again. Delete the folder to start fresh.
+To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks, hidden files and files over 1 MB are ignored. Notes are split at markdown headings, and each excerpt keeps its heading path. The server starts at once and indexes in the background, so you can chat while the header says the notes are indexing. Embeddings are cached in `.cache/embeddings.json` by content, so restarting does not embed unchanged notes again. Delete the folder to start fresh.
 
 ## Run
 
@@ -24,7 +24,7 @@ npm run dev:server
 npm run dev:web
 ```
 
-The web app runs on http://localhost:5173 and proxies `/api` to the server on port 3001.
+The web app runs on http://localhost:5173 and proxies `/api` to the server on port 3001. The page follows the system light or dark setting. The server logs one line per request (method, path, status, time) and on SIGINT or SIGTERM it lets replies in flight finish for up to 10 seconds before it exits.
 
 ## Test
 
@@ -38,4 +38,6 @@ Tests use a stubbed model or a local fake of the OpenAI endpoint and make no Ope
 
 When notes match, the model may call a `read_note` function once per reply to read one whole note, when the excerpts it was given are cut off. Only paths of notes that were loaded work, and a note is cut at 6000 characters.
 
-`POST /api/chat` takes `{ "messages": [{ "role": "user" | "assistant", "content": string }] }` and answers with server-sent events: an optional `sources` event with `{ sources: [note paths] }`, an optional `reading` event with `{ source }` when the model opens a whole note, then `token` events with `{ token }`, then `done`, or `error` with `{ error, code }`. The code is `auth` (the server's key was rejected), `rate_limit`, `unavailable` or `unknown`, and the text is fixed, never the provider's message. The last message must be from the user. A request to the model that gets no answer for 60 seconds is given up on. Requests are limited to 20 messages, 2000 characters each and 12000 in total.
+`POST /api/chat` takes `{ "messages": [{ "role": "user" | "assistant", "content": string }] }` and answers with server-sent events: an optional `sources` event with `{ sources: [note paths] }`, an optional `reading` event with `{ source }` when the model opens a whole note, then `token` events with `{ token }`, then `done`, or `error` with `{ error, code }`. The code is `auth` (the server's key was rejected), `rate_limit`, `unavailable` or `unknown`, and the text is fixed, never the provider's message. The last message must be from the user. A request to the model that gets no answer for 60 seconds is given up on. Requests are limited to 20 messages, 2000 characters each and 12000 in total, 64 KB of body and 8 KB of headers. The 60 seconds are for the whole reply, including a note read. Closing the page stops the calls to the model.
+
+`GET /api/notes` answers `{ noteCount, state }` where state is `indexing`, `ready`, `failed` or `off` (no notes folder). While it is `indexing`, chat works without the notes.
