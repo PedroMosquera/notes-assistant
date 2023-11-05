@@ -14,7 +14,7 @@ function searchQuery(messages) {
 
 // notes is { state, knowledge } and may change while the server runs. A
 // knowledge that is already loaded can be passed on its own.
-export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {} }) {
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000 }) {
   const app = express();
   app.use((req, res, next) => {
     const started = Date.now();
@@ -22,8 +22,8 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     next();
   });
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
-// escaping and field names, so the body limit is well above the message limit.
-app.use(express.json({ limit: "64kb" }));
+  // escaping and field names, so the body limit is well above the message limit.
+  app.use(express.json({ limit: "64kb" }));
 
   app.get("/api/notes", (_req, res) => {
     res.json({ noteCount: holder.knowledge?.noteCount ?? 0, state: holder.state });
@@ -36,7 +36,13 @@ app.use(express.json({ limit: "64kb" }));
     let notes = [];
     if (knowledge) {
       try {
-        notes = await knowledge.search(searchQuery(messages));
+        // The embeddings call retries with backoff, so a provider that is down
+        // would otherwise hold the chat before it starts.
+        let timer;
+        const giveUp = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("search timed out")), searchTimeoutMs);
+        });
+        notes = await Promise.race([knowledge.search(searchQuery(messages)), giveUp]).finally(() => clearTimeout(timer));
       } catch (err) {
         console.error("notes search failed:", err.name, err.response?.status ?? "");
       }

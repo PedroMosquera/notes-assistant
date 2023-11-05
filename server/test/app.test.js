@@ -479,3 +479,29 @@ test("logs one line per request with method, path, status and time, never the bo
   assert.match(lines[2], /^POST \/api\/chat 400 \d+ms$/);
   assert.ok(!lines.join("\n").match(/abc123|private|secret/));
 });
+
+test("a search that never answers is given up on and the chat goes on without notes", { timeout: 5000 }, async (t) => {
+  t.mock.method(console, "error", () => {});
+  let given;
+  const knowledge = { noteCount: 2, search: () => new Promise(() => {}) };
+  const server = createApp({
+    stream: async (_m, onToken, options) => {
+      given = options.notes;
+      await onToken("ok");
+    },
+    knowledge,
+    searchTimeoutMs: 100,
+  }).listen(0);
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+    });
+    assert.match(await res.text(), /event: done/);
+    assert.deepEqual(given, []);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
