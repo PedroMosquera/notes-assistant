@@ -59,3 +59,20 @@ test("a chunk before any heading has no heading, and code comments are not headi
   assert.ok(docs.every((d) => d.metadata.heading === undefined || d.metadata.heading === "Real"));
   assert.ok(docs.some((d) => d.metadata.heading === "Real"));
 });
+
+test("identical text under two headings gets each heading, not the first one's", async () => {
+  const p1 = "alpha ".repeat(100).trim();
+  const p2 = "omega ".repeat(100).trim();
+  const text = `# Notes\n\n## First\n\n${p1}\n\n${p2}\n\n## Second\n\n${p1}\n\n${p2}`;
+  const docs = await chunkNotes([{ source: "n.md", text }]);
+  const withP2 = docs.filter((d) => d.pageContent.trim() === p2);
+  assert.deepEqual(withP2.map((d) => d.metadata.heading), ["Notes > First", "Notes > Second"]);
+});
+
+test("a long paragraph is split with an overlap so a sentence at the cut is in both chunks", async () => {
+  const words = Array.from({ length: 300 }, (_, i) => `w${i}`);
+  const docs = await chunkNotes([{ source: "n.md", text: words.join(" ") }]);
+  assert.ok(docs.length > 1);
+  const last = docs[0].pageContent.split(" ").at(-1);
+  assert.ok(docs[1].pageContent.split(" ").includes(last), "the second chunk repeats the end of the first");
+});
