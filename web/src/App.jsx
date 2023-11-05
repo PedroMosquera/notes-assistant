@@ -157,10 +157,14 @@ export default function App() {
         ))}
       </ol>
       {status === "error" && (
-        <p className="error" role="alert">
-          {error.text}
-          {error.retry && <button onClick={() => send(messages.filter((m) => !m.partial))}>Retry</button>}
-        </p>
+        <div className="error" role="alert">
+          <p>{error.text}</p>
+          {error.retry && (
+            <button type="button" onClick={() => send(messages.filter((m) => !m.partial))}>
+              Retry
+            </button>
+          )}
+        </div>
       )}
       <div ref={end} />
       <form className="ask" onSubmit={submit}>

@@ -163,14 +163,26 @@ h1 {
 }
 
 .error {
-  margin-top: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--error);
+  border-left-width: 4px;
+  border-radius: 6px;
   color: var(--error);
 }
 
+.error p {
+  margin: 0;
+}
+
 .error button {
+  flex: none;
   font: inherit;
-  margin-left: 0.5rem;
-  padding: 0.1rem 0.6rem;
+  padding: 0.1rem 0.8rem;
   border: 1px solid var(--error);
   border-radius: 6px;
   background: transparent;
