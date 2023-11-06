@@ -53,3 +53,12 @@ test("a 5xx with a body that is not JSON can be retried", async () => {
   assert.equal(shown.retry, true);
   assert.ok(!shown.text.includes("Bad gateway"));
 });
+
+test("JSON without an error text falls back to the generic message and never shows an object", async () => {
+  for (const body of ['{"message":"x"}', '{"error":{"code":1}}', "null"]) {
+    const err = await errorFromResponse(new Response(body, { status: 400 }));
+    const shown = describeError(err);
+    assert.equal(shown.text, "The server refused the request.", body);
+    assert.equal(shown.retry, false);
+  }
+});
