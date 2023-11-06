@@ -1,16 +1,8 @@
+import { MAX_MESSAGES, withinServerLimits } from "./limits.js";
+
 export const STORAGE_KEY = "notes-chat.conversation";
 const VERSION = 1;
-// The server refuses more than 20 messages, 2000 characters each and 12000 in
-// total, so a longer conversation could be shown but never continued.
-const MAX_MESSAGES = 20;
-const MAX_MESSAGE_CHARS = 2000;
-const MAX_TOTAL_CHARS = 12_000;
 const MAX_RAW_CHARS = 100_000;
-
-const withinServerLimits = (messages) =>
-  messages.length <= MAX_MESSAGES &&
-  messages.every((m) => m.content.length <= MAX_MESSAGE_CHARS) &&
-  messages.reduce((n, m) => n + m.content.length, 0) <= MAX_TOTAL_CHARS;
 
 function cleanMessage(m) {
   if (!m || (m.role !== "user" && m.role !== "assistant")) return null;

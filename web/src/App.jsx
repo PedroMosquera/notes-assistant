@@ -4,6 +4,7 @@ import { browserStorage, clearConversation, loadConversation, saveConversation }
 import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
+import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyboardHint, placeholderText } from "./hints.js";
 import { readEvents } from "./stream.js";
 
@@ -113,6 +114,7 @@ export default function App() {
     e.preventDefault();
     if (!draft.trim() || status === "loading") return;
     const history = [...messages, { role: "user", content: draft.trim() }];
+    if (!withinServerLimits(history)) return;
     setMessages(history);
     setDraft("");
     send(history);
@@ -185,13 +187,13 @@ export default function App() {
             }
           }}
         />
-        <p id="hint" className="hint">{keyboardHint(status)}</p>
+        <p id="hint" className="hint">{limitNotice(messages, draft.trim()) ?? keyboardHint(status)}</p>
         {status === "loading" ? (
           <button type="button" onClick={() => controller.current.abort()}>
             Stop
           </button>
         ) : (
-          <button type="submit" disabled={!draft.trim()}>
+          <button type="submit" disabled={!draft.trim() || !withinServerLimits([...messages, { role: "user", content: draft.trim() }])}>
             Send
           </button>
         )}
