@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { createApp } from "../src/app.js";
 
 async function withServer(stream, fn, search, noteCount = 3, readNote) {
@@ -501,6 +502,36 @@ test("a search that never answers is given up on and the chat goes on without no
     });
     assert.match(await res.text(), /event: done/);
     assert.deepEqual(given, []);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("answers only requests addressed to localhost, so a rebound domain cannot spend the key", async () => {
+  let calls = 0;
+  const server = createApp({ stream: async () => void (calls += 1) }).listen(0);
+  const port = server.address().port;
+  const send = (host) =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        { port, method: "POST", path: "/api/chat", headers: { Host: host, "Content-Type": "application/json" } },
+        (res) => {
+          res.resume();
+          res.on("end", () => resolve(res.statusCode));
+        }
+      );
+      req.on("error", reject);
+      req.end(JSON.stringify({ messages: [{ role: "user", content: "hi" }] }));
+    });
+  try {
+    for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`, "localhost"]) {
+      assert.equal(await send(host), 200, host);
+    }
+    for (const host of ["evil.example", `evil.example:${port}`, `localhost.evil.example:${port}`, "127.0.0.1.evil.example"]) {
+      assert.equal(await send(host), 403, host);
+    }
+    assert.equal(calls, 4);
   } finally {
     server.closeAllConnections();
     server.close();

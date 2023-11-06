@@ -3,6 +3,8 @@ import { describeFailure } from "./failure.js";
 import { readyNotes } from "./knowledge-state.js";
 import { parseMessages } from "./messages.js";
 
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
 // A follow-up like "and back?" only makes sense with the question before it.
 function searchQuery(messages) {
   return messages
@@ -20,6 +22,12 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     const started = Date.now();
     res.on("finish", () => log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`));
     next();
+  });
+  // A page on another domain can be made to resolve to 127.0.0.1 (DNS
+  // rebinding) and would then reach the key through this server.
+  app.use((req, res, next) => {
+    if (LOCAL_HOST.test(req.headers.host ?? "")) return next();
+    res.status(403).json({ error: "This server only answers requests for localhost." });
   });
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
   // escaping and field names, so the body limit is well above the message limit.
