@@ -145,7 +145,7 @@ export default function App() {
         )}
       </header>
       {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
-      <ol className="thread" role="log" aria-live="polite" aria-label="Conversation">
+      <ol className="thread" role="log" aria-live="polite" aria-busy={status === "loading"} aria-label="Conversation">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
             {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
