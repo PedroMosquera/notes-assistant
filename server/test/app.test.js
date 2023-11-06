@@ -393,6 +393,7 @@ test("answers an oversized or malformed body with a JSON error", async () => {
       fetch(post.url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
     const big = await send(JSON.stringify({ messages: [user("a".repeat(70_000))] }));
     assert.equal(big.status, 413);
+    assert.match((await big.clone().json()).error, /too large/);
     assert.match(big.headers.get("content-type"), /application\/json/);
     assert.ok((await big.json()).error);
     const bad = await send("{not json");

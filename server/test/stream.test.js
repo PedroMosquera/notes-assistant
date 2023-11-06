@@ -429,3 +429,37 @@ test("logs a call to a tool that does not exist", async (t) => {
   );
   assert.match(logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n"), /tool call refused: unknown tool/);
 });
+
+test("makes no provider request when the caller has already gone", async () => {
+  let requests = 0;
+  const controller = new AbortController();
+  controller.abort();
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      sse(res, ["x"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "hi" }], () => {}, { configuration, signal: controller.signal })
+      );
+    }
+  );
+  assert.equal(requests, 0);
+});
+
+test("does not retry a rate limited provider request, since a retry waits and may be billed", { timeout: 5000 }, async () => {
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      res.writeHead(429, { "Content-Type": "application/json" });
+      res.end("{}");
+    },
+    async (configuration) => {
+      await assert.rejects(streamModel([{ role: "user", content: "hi" }], () => {}, { configuration }));
+    }
+  );
+  assert.equal(requests, 1);
+});
