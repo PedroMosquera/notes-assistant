@@ -54,7 +54,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   let tokens = 0;
   chat ??= new ChatOpenAI(
     {
-      modelName: "gpt-3.5-turbo-16k-0613",
+      modelName: "gpt-3.5-turbo-1106",
       temperature: 0.2,
       maxTokens: 512,
       streaming: true,
