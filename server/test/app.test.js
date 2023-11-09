@@ -459,7 +459,10 @@ test("reports a failed load or no notes folder with a zero count", async () => {
 
 test("logs one line per request with method, path, status and time, never the body or query", async () => {
   const lines = [];
-  const server = createApp({ stream: reply("secret answer"), log: (line) => lines.push(line) }).listen(0);
+  const server = createApp({
+    stream: reply("secret answer"),
+    log: (line) => !line.startsWith("chat ") && lines.push(line),
+  }).listen(0);
   const base = `http://localhost:${server.address().port}`;
   try {
     await fetch(`${base}/api/notes?token=abc123`);
@@ -568,4 +571,37 @@ test("makes no model call for a browser that left while the notes were searched"
     server.closeAllConnections();
     server.close();
   }
+});
+
+test("logs the outcome of each chat as counts and a code, never text", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const lines = [];
+  const stream = async (messages, onToken, options) => {
+    if (messages.at(-1).content === "fail") throw Object.assign(new Error("sk-secret-123"), { response: { status: 429 } });
+    options.onRead("a.md");
+    await onToken("one");
+    await onToken("two");
+  };
+  const knowledge = { noteCount: 1, search: async () => [{ source: "a.md", text: "alpha" }, { source: "b.md", text: "beta" }] };
+  const server = createApp({ stream, knowledge, log: (line) => lines.push(line) }).listen(0);
+  const chat = (text) =>
+    fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user(text)] }),
+    }).then((r) => r.text());
+  try {
+    await chat("my private question");
+    await chat("fail");
+    await new Promise((r) => setTimeout(r, 50));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  const chats = lines.filter((l) => l.startsWith("chat "));
+  assert.deepEqual(chats, [
+    "chat messages=1 notes=2 reads=1 tokens=2 outcome=ok",
+    "chat messages=1 notes=2 reads=0 tokens=0 outcome=rate_limit",
+  ]);
+  assert.ok(!lines.join("\n").match(/private|secret/));
 });

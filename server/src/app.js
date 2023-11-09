@@ -71,21 +71,26 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     const send = (event, data) => {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
+    const counts = { reads: 0, tokens: 0 };
+    let outcome = "ok";
     try {
       if (notes.length > 0) {
         send("sources", { sources: [...new Set(notes.map((n) => n.source))] });
       }
-      await stream(messages, (token) => send("token", { token }), {
+      await stream(messages, (token) => (counts.tokens += 1, send("token", { token })), {
         notes,
         readNote: knowledge?.readNote,
-        onRead: (source) => send("reading", { source }),
+        onRead: (source) => (counts.reads += 1, send("reading", { source })),
         signal: abort.signal,
       });
       send("done", {});
     } catch (err) {
       console.error("model call failed:", err.name, err.response?.status ?? "");
-      send("error", describeFailure(err));
+      const failure = describeFailure(err);
+      outcome = abort.signal.aborted ? "aborted" : failure.code;
+      send("error", failure);
     } finally {
+      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} outcome=${outcome}`);
       res.end();
     }
   });
