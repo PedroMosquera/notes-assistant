@@ -1,6 +1,6 @@
 # Notes chat
 
-A small chat app. You talk to an OpenAI model (`gpt-3.5-turbo-1106`) and the reply streams in as it is written. With a notes folder set, each question is matched against your notes, up to six excerpts and about 4000 characters of them go to the model, and the reply lists the notes that were checked for it. The conversation lives in the browser, is saved in its local storage and is sent with each message. New conversation clears it. The goal is to grow it into a chat over your own markdown notes, with answers that name the note they came from.
+A small chat app. You talk to an OpenAI model (`gpt-3.5-turbo-1106`) and the reply streams in as it is written. With a notes folder set, each question is matched against your notes, up to six excerpts and about 4000 characters of them go to the model, and the reply lists the notes that were checked for it. The conversation lives in the browser, is saved in its local storage and is sent with each message. New conversation clears it. The page warns when a conversation nears the limits below. The goal is to grow it into a chat over your own markdown notes, with answers that name the note they came from.
 
 This repository is a reconstruction. The commit dates follow a planned schedule using the tools and APIs available at each point in time. They are not the dates the work was done.
 
@@ -24,7 +24,7 @@ npm run dev:server
 npm run dev:web
 ```
 
-The web app runs on http://localhost:5173 and proxies `/api` to the server on port 3001. The page follows the system light or dark setting. The server logs one line per request (method, path, status, time) and on SIGINT or SIGTERM it lets replies in flight finish for up to 10 seconds before it exits.
+The web app runs on http://localhost:5173 and proxies `/api` to the server on port 3001. The page follows the system light or dark setting. The server logs one line per request (method, path, status, time) and one per chat (message, note and token counts and the outcome, never any text) and on SIGINT or SIGTERM it lets replies in flight finish for up to 10 seconds before it exits.
 
 ## Test
 
