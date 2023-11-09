@@ -6,3 +6,6 @@ export function placeholderText(message) {
   if (message.content) return null;
   return message.reading ? `Reading ${message.reading}` : "Waiting for the model";
 }
+
+export const partialNote = (reason) =>
+  reason === "stopped" ? "Stopped." : reason ? "The reply was cut off." : null;

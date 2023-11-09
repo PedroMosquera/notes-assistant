@@ -5,7 +5,7 @@ import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
-import { keyboardHint, placeholderText } from "./hints.js";
+import { keyboardHint, partialNote, placeholderText } from "./hints.js";
 import { isNearBottom } from "./scroll.js";
 import { readEvents } from "./stream.js";
 
@@ -103,14 +103,14 @@ export default function App() {
       if (err.name === "AbortError") {
         setMessages((prev) => {
           const last = prev[prev.length - 1];
-          return last.content ? [...prev.slice(0, -1), { ...last, partial: true }] : history;
+          return last.content ? [...prev.slice(0, -1), { ...last, partial: "stopped" }] : history;
         });
         setStatus("idle");
         return;
       }
       setMessages((prev) => {
         const last = prev[prev.length - 1];
-        return last.content ? [...prev.slice(0, -1), { ...last, partial: true }] : history;
+        return last.content ? [...prev.slice(0, -1), { ...last, partial: "error" }] : history;
       });
       setError(describeError(err));
       setStatus("error");
@@ -161,8 +161,9 @@ export default function App() {
       {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
       <ol className="thread" role="log" aria-live="polite" aria-busy={status === "loading"} aria-label="Conversation">
         {messages.map((m, i) => (
-          <li key={i} className={`message ${m.role}${m.partial ? " partial" : ""}`}>
+          <li key={i} className={`message ${m.role}${m.partial ? ` partial-${m.partial}` : ""}`}>
             {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
+            {m.partial && <span className="sources">{partialNote(m.partial)}</span>}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
               <button type="button" className="link copy" onClick={() => copy(i, m.content)}>

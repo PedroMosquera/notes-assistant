@@ -10,3 +10,11 @@ test("an empty reply says what it is waiting for", () => {
 test("a reply that has text needs no placeholder", () => {
   assert.equal(placeholderText({ role: "assistant", content: "Hi", reading: "a.md" }), null);
 });
+
+import { partialNote } from "../src/hints.js";
+
+test("a reply that stopped early says why", () => {
+  assert.equal(partialNote("stopped"), "Stopped.");
+  assert.equal(partialNote("error"), "The reply was cut off.");
+  assert.equal(partialNote(undefined), null);
+});

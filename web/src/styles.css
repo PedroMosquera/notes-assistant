@@ -153,8 +153,12 @@ h1 {
   font-size: 0.8rem;
 }
 
-.message.partial {
+.message.partial-error {
   border: 1px dashed var(--error);
+}
+
+.message.partial-stopped {
+  border: 1px dashed var(--border);
 }
 
 .message.assistant {
