@@ -6,6 +6,7 @@ import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyboardHint, placeholderText } from "./hints.js";
+import { isNearBottom } from "./scroll.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -33,8 +34,20 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [notesInfo]);
 
+  const following = useRef(true);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    const onScroll = () =>
+      (following.current = isNearBottom({
+        scrollY: window.scrollY,
+        innerHeight: window.innerHeight,
+        scrollHeight: document.documentElement.scrollHeight,
+      }));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (following.current) end.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
 
   useEffect(() => {
@@ -115,6 +128,7 @@ export default function App() {
     if (!draft.trim() || status === "loading") return;
     const history = [...messages, { role: "user", content: draft.trim() }];
     if (!withinServerLimits(history)) return;
+    following.current = true;
     setMessages(history);
     setDraft("");
     send(history);
