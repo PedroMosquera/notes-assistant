@@ -531,7 +531,7 @@ test("answers only requests addressed to localhost, so a rebound domain cannot s
     for (const host of [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`, "localhost"]) {
       assert.equal(await send(host), 200, host);
     }
-    for (const host of ["evil.example", `evil.example:${port}`, `localhost.evil.example:${port}`, "127.0.0.1.evil.example"]) {
+    for (const host of ["evil.example", `evil.example:${port}`, `localhost.evil.example:${port}`, "127.0.0.1.evil.example", "notlocalhost"]) {
       assert.equal(await send(host), 403, host);
     }
     assert.equal(calls, 4);
@@ -582,7 +582,7 @@ test("logs the outcome of each chat as counts and a code, never text", async (t)
     await onToken("one");
     await onToken("two");
   };
-  const knowledge = { noteCount: 1, search: async () => [{ source: "a.md", text: "alpha" }, { source: "b.md", text: "beta" }] };
+  const knowledge = { noteCount: 1, search: async () => [{ source: "a.md", text: "alpha" }, { source: "a.md", text: "more" }, { source: "b.md", text: "beta" }] };
   const server = createApp({ stream, knowledge, log: (line) => lines.push(line) }).listen(0);
   const chat = (text) =>
     fetch(`http://localhost:${server.address().port}/api/chat`, {
@@ -604,4 +604,39 @@ test("logs the outcome of each chat as counts and a code, never text", async (t)
     "chat messages=1 notes=2 reads=0 tokens=0 outcome=rate_limit",
   ]);
   assert.ok(!lines.join("\n").match(/private|secret/));
+});
+
+test("logs a chat the browser walked away from as aborted, not as a failure", { timeout: 5000 }, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const lines = [];
+  let logged;
+  const done = new Promise((r) => (logged = r));
+  const stream = async (_m, onToken, { signal }) => {
+    await onToken("x");
+    await new Promise((resolve) => signal.addEventListener("abort", resolve));
+    throw new Error("cancelled");
+  };
+  const server = createApp({
+    stream,
+    log: (line) => {
+      lines.push(line);
+      if (line.startsWith("chat ")) logged();
+    },
+  }).listen(0);
+  const controller = new AbortController();
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+      signal: controller.signal,
+    });
+    await res.body.getReader().read();
+    controller.abort();
+    await done;
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  assert.ok(lines.includes("chat messages=1 notes=0 reads=0 tokens=1 outcome=aborted"), lines.join("|"));
 });
