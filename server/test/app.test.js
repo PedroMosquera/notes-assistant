@@ -537,3 +537,35 @@ test("answers only requests addressed to localhost, so a rebound domain cannot s
     server.close();
   }
 });
+
+test("makes no model call for a browser that left while the notes were searched", { timeout: 5000 }, async () => {
+  let streamed = 0;
+  let searchDone;
+  const searching = new Promise((r) => (searchDone = r));
+  const knowledge = {
+    noteCount: 1,
+    search: async () => {
+      await new Promise((r) => setTimeout(r, 200));
+      searchDone();
+      return [{ source: "a.md", text: "alpha" }];
+    },
+  };
+  const server = createApp({ stream: async () => void (streamed += 1), knowledge }).listen(0);
+  const controller = new AbortController();
+  try {
+    fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+      signal: controller.signal,
+    }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 50));
+    controller.abort();
+    await searching;
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(streamed, 0);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

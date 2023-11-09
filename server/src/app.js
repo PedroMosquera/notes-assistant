@@ -40,6 +40,12 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   app.post("/api/chat", async (req, res) => {
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });
+    // Every provider call is billed, so a browser that went away must stop them,
+    // including before the notes search has finished.
+    const abort = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) abort.abort();
+    });
     const knowledge = holder.knowledge;
     let notes = [];
     if (knowledge) {
@@ -55,17 +61,13 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         console.error("notes search failed:", err.name, err.response?.status ?? "");
       }
     }
+    if (abort.signal.aborted) return;
     res.set({
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
     });
     res.flushHeaders();
-    // Every provider call is billed, so a browser that went away must stop them.
-    const abort = new AbortController();
-    res.on("close", () => {
-      if (!res.writableFinished) abort.abort();
-    });
     const send = (event, data) => {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
