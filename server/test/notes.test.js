@@ -76,3 +76,11 @@ test("skips notes that are empty or only whitespace", async () => {
     assert.deepEqual((await loadNotes(dir)).map((n) => n.source), ["real.md"]);
   });
 });
+
+test("refuses a folder with more notes or more text than the limits, before anything is embedded", async () => {
+  await withDir({ "a.md": "one", "b.md": "two", "c.md": "three" }, async (dir) => {
+    await assert.rejects(loadNotes(dir, { maxNotes: 2 }), { code: "NOTES_TOO_LARGE" });
+    await assert.rejects(loadNotes(dir, { maxChars: 10 }), { code: "NOTES_TOO_LARGE" });
+    assert.equal((await loadNotes(dir, { maxNotes: 3, maxChars: 11 })).length, 3);
+  });
+});
