@@ -70,3 +70,18 @@ test("the heading path counts when matching, but the text sent to the model stay
   const later = chunks.find((c) => !/starter/i.test(c.text));
   assert.equal(later.heading, "Bread > Starter");
 });
+
+test("the same text in two notes is sent once, so a copy does not use up the budget", async () => {
+  const text = "Feed the sourdough starter and bake the loaf.";
+  const index = await buildIndex(
+    [
+      { source: "a-copy.md", text },
+      { source: "b-original.md", text },
+      { source: "c-other.md", text: "Plant tomatoes and basil after the last frost." },
+    ],
+    new WordEmbeddings()
+  );
+  const chunks = await retrieve(index, "sourdough starter", 3);
+  assert.equal(chunks.filter((c) => c.text === text).length, 1);
+  assert.equal(chunks.length, 2);
+});
