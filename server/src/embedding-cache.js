@@ -17,12 +17,13 @@ async function readCache(file) {
 
 // Wraps an embeddings object so text that was embedded before is read from
 // the file instead of being sent to the provider again.
-export function cachedEmbeddings(embeddings, file, model) {
+export function cachedEmbeddings(embeddings, file, model, log = () => {}) {
   return {
     embedQuery: (text) => embeddings.embedQuery(text),
     async embedDocuments(texts) {
       const cache = await readCache(file);
       const missing = [...new Set(texts.filter((t) => !(keyFor(model, t) in cache)))];
+      log(`embedded ${missing.length} new chunks, ${new Set(texts).size - missing.length} from the cache`);
       if (missing.length > 0) {
         const vectors = await embeddings.embedDocuments(missing);
         missing.forEach((t, i) => (cache[keyFor(model, t)] = vectors[i]));

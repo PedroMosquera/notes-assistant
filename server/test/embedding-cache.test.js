@@ -64,3 +64,13 @@ test("drops cached vectors for text that is no longer indexed", async () => {
     assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))).length, 1);
   });
 });
+
+test("reports how many chunks were sent to the provider and how many came from the file", async () => {
+  await withCacheFile(async (file) => {
+    const lines = [];
+    const embeddings = cachedEmbeddings(new WordEmbeddings(), file, "m1", (line) => lines.push(line));
+    await embeddings.embedDocuments(["alpha", "beta"]);
+    await embeddings.embedDocuments(["alpha", "beta", "gamma", "gamma"]);
+    assert.deepEqual(lines, ["embedded 2 new chunks, 0 from the cache", "embedded 1 new chunks, 2 from the cache"]);
+  });
+});

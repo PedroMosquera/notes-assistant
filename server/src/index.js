@@ -26,7 +26,8 @@ const notes = process.env.NOTES_DIR
         cachedEmbeddings(
           new OpenAIEmbeddings({ modelName: EMBEDDING_MODEL, maxRetries: 2, timeout: 30_000 }),
           path.join(cacheDir, "embeddings.json"),
-          EMBEDDING_MODEL
+          EMBEDDING_MODEL,
+          console.log
         )
       );
       console.log(`indexed ${knowledge.noteCount} notes in ${knowledge.chunkCount} chunks`);
