@@ -17,7 +17,7 @@ test("is indexing while the load runs, then ready with the knowledge", async () 
 test("a failed load is failed, keeps no knowledge and logs only the error type", async (t) => {
   const logged = t.mock.method(console, "error", () => {});
   const err = new Error("Incorrect API key provided: sk-secret-123");
-  err.response = { status: 401 };
+  err.status = 401;
   const notes = indexInBackground(() => Promise.reject(err));
   await notes.settled;
   assert.equal(notes.state, "failed");

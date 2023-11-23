@@ -10,7 +10,7 @@ export function indexInBackground(load) {
     },
     (err) => {
       notes.state = "failed";
-      console.error("notes unavailable:", err.name, err.code ?? err.response?.status ?? "");
+      console.error("notes unavailable:", err.name, err.code ?? err.status ?? "");
     }
   );
   return notes;

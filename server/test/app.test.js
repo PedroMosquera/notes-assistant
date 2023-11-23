@@ -179,7 +179,7 @@ test("logs the error type and status of a provider failure, not its message", as
   await withServer(
     async () => {
       const err = new Error("Incorrect API key provided: sk-secret-123");
-      err.response = { status: 401 };
+      err.status = 401;
       throw err;
     },
     async (post) => {
@@ -333,7 +333,7 @@ test("sends a reading event when the model reads a note, between sources and tok
 test("tells the browser which kind of failure it was without the provider's text", async (t) => {
   t.mock.method(console, "error", () => {});
   const failWith = (status) => async () => {
-    throw Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { response: { status } });
+    throw Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { status });
   };
   const codes = {};
   for (const status of [401, 429, 502, 400]) {
@@ -577,7 +577,7 @@ test("logs the outcome of each chat as counts and a code, never text", async (t)
   t.mock.method(console, "error", () => {});
   const lines = [];
   const stream = async (messages, onToken, options) => {
-    if (messages.at(-1).content === "fail") throw Object.assign(new Error("sk-secret-123"), { response: { status: 429 } });
+    if (messages.at(-1).content === "fail") throw Object.assign(new Error("sk-secret-123"), { status: 429 });
     options.onRead("a.md");
     await onToken("one");
     await onToken("two");

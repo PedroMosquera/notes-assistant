@@ -16,10 +16,13 @@ const MESSAGES = {
 };
 
 function codeFor(err) {
-  const status = err?.response?.status;
+  // The openai SDK puts the status on the error and a system error code such
+  // as ECONNREFUSED on its cause.
+  const status = err?.status;
+  const code = err?.code ?? err?.cause?.code;
   if (status === 401 || status === 403) return "auth";
   if (status === 429) return "rate_limit";
-  if (status >= 500 || NETWORK_CODES.has(err?.code)) return "unavailable";
+  if (status >= 500 || NETWORK_CODES.has(code)) return "unavailable";
   return "unknown";
 }
 

@@ -178,7 +178,6 @@ test("reports each note it really read through onRead", async () => {
 for (const [label, args] of [
   ["a path outside the notes", '{"source":"../../.env"}'],
   ["a note that is not indexed", '{"source":"missing.md"}'],
-  ["arguments that are not JSON", "not json"],
 ]) {
   test(`answers ${label} to the model as plain text and reports no read`, async () => {
     const read = [];
@@ -462,4 +461,30 @@ test("does not retry a rate limited provider request, since a retry waits and ma
     }
   );
   assert.equal(requests, 1);
+});
+
+test("a tool call whose arguments are not JSON still gets an answer, from a second request without the tool", async () => {
+  const requests = [];
+  const read = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) return sseFunctionCall(res, "read_note", ["not json"]);
+      sse(res, ["From the excerpts."]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      const tokens = [];
+      await streamModel([{ role: "user", content: "when do we fly back?" }], (t) => tokens.push(t), {
+        notes: lisbon,
+        readNote,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+      assert.deepEqual(tokens, ["From the excerpts."]);
+    }
+  );
+  assert.deepEqual(read, []);
+  assert.equal(requests[1].functions, undefined);
+  assert.deepEqual(requests[1].messages.map((m) => m.role), ["system", "user", "system"]);
 });

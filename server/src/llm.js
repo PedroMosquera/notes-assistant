@@ -60,6 +60,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
       streaming: true,
       maxRetries: 0,
       timeout,
+      configuration,
       callbackManager: CallbackManager.fromHandlers({
         alwaysVerbose: true,
         handleLLMNewToken: async (token) => {
@@ -68,8 +69,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
           await onToken(token);
         },
       }),
-    },
-    configuration
+    }
   );
   // A reply that is empty, or only another tool call, would otherwise end the
   // stream with done and nothing to show.
@@ -78,7 +78,18 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   };
   const offerTool = Boolean(readNote && notes?.length);
   const conversation = toChatMessages(messages, notes, offerTool);
-  const reply = await chat.call(conversation, { signal, ...(offerTool && { functions: [READ_NOTE] }) });
+  let reply;
+  try {
+    reply = await chat.call(conversation, { signal, ...(offerTool && { functions: [READ_NOTE] }) });
+  } catch (err) {
+    // langchain parses the arguments of a streamed tool call to count tokens,
+    // so arguments that are not JSON arrive here as a SyntaxError.
+    if (!(err instanceof SyntaxError) || !offerTool) throw err;
+    console.error("tool call refused: arguments are not JSON");
+    conversation.push(new SystemMessage("The tool call was not valid. Answer from the notes you have."));
+    await chat.call(conversation, { signal });
+    return finish();
+  }
   const call = reply.additional_kwargs?.function_call;
   if (!call) return finish();
   signal?.throwIfAborted();

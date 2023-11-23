@@ -6,7 +6,7 @@ import { withFakeOpenAI } from "./helpers/fake-openai.js";
 
 process.env.OPENAI_API_KEY = "test-key";
 
-const withStatus = (status) => Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { response: { status } });
+const withStatus = (status) => Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { status });
 const withCode = (code) => Object.assign(new Error("connect failed sk-secret-123"), { code });
 
 test("maps provider statuses and network errors to a code", () => {
@@ -21,13 +21,14 @@ test("maps provider statuses and network errors to a code", () => {
     [withCode("ERR_NETWORK"), "unavailable"],
     [withCode("ECONNREFUSED"), "unavailable"],
     [withCode("ETIMEDOUT"), "unavailable"],
+    [Object.assign(new Error("Connection error."), { cause: { code: "ECONNREFUSED" } }), "unavailable"],
     [new Error("socket hang up"), "unknown"],
     [new TypeError("x is not a function"), "unknown"],
     [undefined, "unknown"],
     [null, "unknown"],
   ];
   for (const [err, code] of cases) {
-    assert.equal(describeFailure(err).code, code, String(err?.response?.status ?? err?.code ?? err?.message));
+    assert.equal(describeFailure(err).code, code, String(err?.status ?? err?.code ?? err?.cause?.code ?? err?.message));
   }
 });
 
@@ -60,7 +61,7 @@ test("langchain keeps the provider status and network code on the error it throw
   assert.deepEqual(seen, { 401: "auth", 429: "rate_limit", 503: "unavailable" });
   let network;
   await streamModel([{ role: "user", content: "hi" }], () => {}, {
-    configuration: { basePath: "http://localhost:1/v1" },
+    configuration: { baseURL: "http://localhost:1/v1" },
   }).catch((err) => {
     network = describeFailure(err).code;
   });

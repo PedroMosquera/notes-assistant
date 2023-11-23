@@ -11,7 +11,7 @@ export async function withFakeOpenAI(behaviour, fn) {
     req.on("end", () => behaviour(JSON.parse(body), res));
   });
   await new Promise((r) => server.listen(0, r));
-  const configuration = { basePath: `http://localhost:${server.address().port}/v1` };
+  const configuration = { baseURL: `http://localhost:${server.address().port}/v1` };
   try {
     await fn(configuration);
   } finally {

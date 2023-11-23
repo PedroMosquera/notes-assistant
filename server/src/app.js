@@ -58,7 +58,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         });
         notes = await Promise.race([knowledge.search(searchQuery(messages)), giveUp]).finally(() => clearTimeout(timer));
       } catch (err) {
-        console.error("notes search failed:", err.name, err.response?.status ?? "");
+        console.error("notes search failed:", err.name, err.status ?? "");
       }
     }
     if (abort.signal.aborted) return;
@@ -85,7 +85,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
       });
       send("done", {});
     } catch (err) {
-      console.error("model call failed:", err.name, err.response?.status ?? "");
+      console.error("model call failed:", err.name, err.status ?? "");
       const failure = describeFailure(err);
       outcome = abort.signal.aborted ? "aborted" : failure.code;
       send("error", failure);
