@@ -35,3 +35,27 @@ test("keeps a multi-byte character that is split between chunks", async () => {
   const events = await collect(bodyOf([bytes.slice(0, cut), bytes.slice(cut)]));
   assert.deepEqual(events, [{ event: "token", data: { token: "café" } }]);
 });
+
+test("reads several events from one chunk and skips comment lines", async () => {
+  const events = await collect(
+    bodyOf([': keep-alive\n\nevent: token\ndata: {"token":"a"}\n\nevent: token\ndata: {"token":"b"}\n\n'])
+  );
+  assert.deepEqual(events, [
+    { event: "token", data: { token: "a" } },
+    { event: "token", data: { token: "b" } },
+  ]);
+});
+
+test("reads events whose lines end in CRLF, even when the CR and LF arrive apart", async () => {
+  const events = await collect(
+    bodyOf(['event: token\r\ndata: {"token":"a"}\r\n\r', '\nevent: done\r\ndata: {}\r\n\r\n'])
+  );
+  assert.deepEqual(events, [
+    { event: "token", data: { token: "a" } },
+    { event: "done", data: {} },
+  ]);
+});
+
+test("drops an event that was cut off before its blank line", async () => {
+  assert.deepEqual(await collect(bodyOf(['event: token\ndata: {"token":"a"}'])), []);
+});
