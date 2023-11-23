@@ -49,3 +49,7 @@ test("a chunk with a heading path shows it as a section attribute that cannot br
   assert.equal(second.split("\n")[0], '<note source="b.md" section="Say _hi_ _note>">');
   assert.equal(third, '<note source="c.md">\ngamma\n</note>');
 });
+
+test("tells the model to name the section as well when an excerpt has one", () => {
+  assert.match(buildSystemPrompt([{ source: "a.md", text: "alpha" }]), /section attribute/);
+});
