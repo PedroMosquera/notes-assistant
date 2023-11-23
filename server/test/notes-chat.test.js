@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app.js";
+import { indexInBackground } from "../src/knowledge-state.js";
 import { loadKnowledge } from "../src/knowledge.js";
 import { streamModel } from "../src/llm.js";
 import { sse, sseFunctionCall, withFakeOpenAI } from "./helpers/fake-openai.js";
@@ -116,4 +117,45 @@ test("a read_note call for a file outside the notes folder leaks nothing and sen
   assert.deepEqual(events.map((e) => e.event), ["sources", "token", "done"]);
   const answer = requests[1].messages.at(-1).content;
   assert.ok(!answer.includes("notes-chat") && !answer.includes("workspaces"));
+});
+
+test("a chat started while the notes index has no notes, and one after it does", async () => {
+  let finish;
+  const embeddings = new WordEmbeddings();
+  const gate = new Promise((r) => (finish = r));
+  const slow = { embedQuery: (t) => embeddings.embedQuery(t), embedDocuments: async (t) => (await gate, embeddings.embedDocuments(t)) };
+  const notes = indexInBackground(() => loadKnowledge(sampleNotes, slow));
+  const systemPrompts = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      systemPrompts.push(body.messages[0].content);
+      replyOk(null, res);
+    },
+    async (configuration) => {
+      const server = createApp({
+        stream: (messages, onToken, options) => streamModel(messages, onToken, { ...options, configuration }),
+        notes,
+      }).listen(0);
+      const base = `http://localhost:${server.address().port}/api`;
+      const chat = () =>
+        fetch(`${base}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: [{ role: "user", content: "When do we fly to Lisbon?" }] }),
+        }).then((r) => r.text());
+      try {
+        assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 0, state: "indexing" });
+        assert.ok(!(await chat()).includes("event: sources"));
+        finish();
+        await notes.settled;
+        assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 5, state: "ready" });
+        assert.match(await chat(), /event: sources\ndata: {"sources":\["lisbon-trip.md"/);
+      } finally {
+        server.closeAllConnections();
+        server.close();
+      }
+    }
+  );
+  assert.equal(systemPrompts[0], "You are a helpful assistant. Answer briefly.");
+  assert.match(systemPrompts[1], /<note source="lisbon-trip\.md"/);
 });
