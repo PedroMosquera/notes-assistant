@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { streamModel } from "../src/llm.js";
-import { sse, sseFunctionCall, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseToolCall, sseToolCalls, withFakeOpenAI } from "./helpers/fake-openai.js";
 
 process.env.OPENAI_API_KEY = "test-key";
 
@@ -115,7 +115,7 @@ test("offers read_note, runs the call the model makes and sends the result back"
   await withFakeOpenAI(
     (body, res) => {
       requests.push(body);
-      if (requests.length === 1) return sseFunctionCall(res, "read_note", ['{"sou', 'rce":"lisbon', '-trip.md"}']);
+      if (requests.length === 1) return sseToolCall(res, "read_note", ['{"sou', 'rce":"lisbon', '-trip.md"}']);
       sse(res, ["Back on ", "Tuesday"]);
       res.end("data: [DONE]\n\n");
     },
@@ -130,11 +130,13 @@ test("offers read_note, runs the call the model makes and sends the result back"
     }
   );
   assert.equal(requests.length, 2);
-  assert.equal(requests[0].functions[0].name, "read_note");
+  assert.equal(requests[0].tools[0].function.name, "read_note");
   const followUp = requests[1].messages;
-  assert.deepEqual(followUp.map((m) => m.role), ["system", "user", "assistant", "function"]);
-  assert.deepEqual(followUp[2].function_call, { name: "read_note", arguments: '{"source":"lisbon-trip.md"}' });
-  assert.equal(followUp[3].name, "read_note");
+  assert.deepEqual(followUp.map((m) => m.role), ["system", "user", "assistant", "tool"]);
+  assert.deepEqual(followUp[2].tool_calls, [
+    { id: "call_1", type: "function", function: { name: "read_note", arguments: '{"source":"lisbon-trip.md"}' } },
+  ]);
+  assert.equal(followUp[3].tool_call_id, "call_1");
   assert.match(followUp[3].content, /<note source="lisbon-trip\.md">\nFlights: out on Friday 12 May, back on Tuesday\.\n<\/note>/);
 });
 
@@ -150,7 +152,7 @@ test("does not offer any function when there are no notes", async () => {
       await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: [], readNote, configuration });
     }
   );
-  assert.equal(body.functions, undefined);
+  assert.equal(body.tools, undefined);
 });
 
 test("reports each note it really read through onRead", async () => {
@@ -159,7 +161,7 @@ test("reports each note it really read through onRead", async () => {
   await withFakeOpenAI(
     (_body, res) => {
       requests += 1;
-      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
       sse(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
@@ -178,6 +180,7 @@ test("reports each note it really read through onRead", async () => {
 for (const [label, args] of [
   ["a path outside the notes", '{"source":"../../.env"}'],
   ["a note that is not indexed", '{"source":"missing.md"}'],
+  ["arguments that are not JSON", "not json"],
 ]) {
   test(`answers ${label} to the model as plain text and reports no read`, async () => {
     const read = [];
@@ -185,7 +188,7 @@ for (const [label, args] of [
     await withFakeOpenAI(
       (body, res) => {
         requests.push(body);
-        if (requests.length === 1) return sseFunctionCall(res, "read_note", [args]);
+        if (requests.length === 1) return sseToolCall(res, "read_note", [args]);
         sse(res, ["I could not find it."]);
         res.end("data: [DONE]\n\n");
       },
@@ -202,18 +205,18 @@ for (const [label, args] of [
     );
     assert.deepEqual(read, []);
     const result = requests[1].messages.at(-1);
-    assert.equal(result.role, "function");
+    assert.equal(result.role, "tool");
     assert.ok(result.content.length < 200);
     assert.ok(!result.content.includes("<note"));
   });
 }
 
-test("allows one tool round only: the follow-up request offers no functions and a second call is ignored", async () => {
+test("allows one tool round only: the follow-up request offers no tools and a second call is ignored", async () => {
   const requests = [];
   await withFakeOpenAI(
     (body, res) => {
       requests.push(body);
-      if (requests.length <= 2) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      if (requests.length <= 2) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
       sse(res, ["unexpected"]);
       res.end("data: [DONE]\n\n");
     },
@@ -232,8 +235,8 @@ test("allows one tool round only: the follow-up request offers no functions and 
     }
   );
   assert.equal(requests.length, 2);
-  assert.ok(requests[0].functions);
-  assert.equal(requests[1].functions, undefined);
+  assert.ok(requests[0].tools);
+  assert.equal(requests[1].tools, undefined);
 });
 
 test("does not offer read_note when there is no way to read a note", async () => {
@@ -248,7 +251,7 @@ test("does not offer read_note when there is no way to read a note", async () =>
       await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, configuration });
     }
   );
-  assert.equal(body.functions, undefined);
+  assert.equal(body.tools, undefined);
   assert.doesNotMatch(body.messages[0].content, /read_note/);
 });
 
@@ -258,7 +261,7 @@ test("waits for onRead before the model's answer is requested, so the reading st
   await withFakeOpenAI(
     (_body, res) => {
       requests += 1;
-      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
       sse(res, ["Tuesday"]);
       res.end("data: [DONE]\n\n");
     },
@@ -304,7 +307,7 @@ test("does not make the follow-up request when the caller aborts while the note 
   await withFakeOpenAI(
     (_body, res) => {
       requests += 1;
-      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
       sse(res, ["billed"]);
       res.end("data: [DONE]\n\n");
     },
@@ -340,7 +343,7 @@ test("a call to a tool that does not exist is answered without echoing the inven
   await withFakeOpenAI(
     (body, res) => {
       requests.push(body);
-      if (requests.length === 1) return sseFunctionCall(res, "web search!", ['{"q":"x"}']);
+      if (requests.length === 1) return sseToolCall(res, "web search!", ['{"q":"x"}']);
       sse(res, ["From the notes."]);
       res.end("data: [DONE]\n\n");
     },
@@ -353,7 +356,7 @@ test("a call to a tool that does not exist is answered without echoing the inven
   const sent = JSON.stringify(requests[1].messages);
   assert.ok(!sent.includes("web search"));
   assert.deepEqual(requests[1].messages.map((m) => m.role), ["system", "user", "system"]);
-  assert.equal(requests[1].functions, undefined);
+  assert.equal(requests[1].tools, undefined);
 });
 
 test("gives up on a provider that stalls after the first chunk", { timeout: 5000 }, async () => {
@@ -375,7 +378,7 @@ test("one deadline covers both rounds of a tool call, not each round on its own"
     async (_body, res) => {
       requests += 1;
       await new Promise((r) => setTimeout(r, 300));
-      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
       sse(res, ["late"]);
       res.end("data: [DONE]\n\n");
     },
@@ -399,7 +402,7 @@ test("logs why a tool call was refused but not its arguments", async (t) => {
   await withFakeOpenAI(
     (_body, res) => {
       requests += 1;
-      if (requests === 1) return sseFunctionCall(res, "read_note", ['{"source":"/secret/sk-12345.md"}']);
+      if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"/secret/sk-12345.md"}']);
       sse(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
@@ -418,7 +421,7 @@ test("logs a call to a tool that does not exist", async (t) => {
   await withFakeOpenAI(
     (_body, res) => {
       requests += 1;
-      if (requests === 1) return sseFunctionCall(res, "web_search", ["{}"]);
+      if (requests === 1) return sseToolCall(res, "web_search", ["{}"]);
       sse(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
@@ -463,28 +466,36 @@ test("does not retry a rate limited provider request, since a retry waits and ma
   assert.equal(requests, 1);
 });
 
-test("a tool call whose arguments are not JSON still gets an answer, from a second request without the tool", async () => {
+test("answers every call of a reply that asks for two notes at once, each under its own id", async () => {
+  const wholeTwo = new Map([...wholeNotes, ["reading.md", "Next: a book about bread."]]);
   const requests = [];
   const read = [];
   await withFakeOpenAI(
     (body, res) => {
       requests.push(body);
-      if (requests.length === 1) return sseFunctionCall(res, "read_note", ["not json"]);
-      sse(res, ["From the excerpts."]);
+      if (requests.length === 1) {
+        return sseToolCalls(res, [
+          { id: "call_a", name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+          { id: "call_b", name: "read_note", pieces: ['{"source":', '"reading.md"}'] },
+        ]);
+      }
+      sse(res, ["Both read."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
-      const tokens = [];
-      await streamModel([{ role: "user", content: "when do we fly back?" }], (t) => tokens.push(t), {
+      await streamModel([{ role: "user", content: "what is planned?" }], () => {}, {
         notes: lisbon,
-        readNote,
+        readNote: (source) => wholeTwo.get(source),
         onRead: (source) => read.push(source),
         configuration,
       });
-      assert.deepEqual(tokens, ["From the excerpts."]);
     }
   );
-  assert.deepEqual(read, []);
-  assert.equal(requests[1].functions, undefined);
-  assert.deepEqual(requests[1].messages.map((m) => m.role), ["system", "user", "system"]);
+  assert.deepEqual(read, ["lisbon-trip.md", "reading.md"]);
+  const followUp = requests[1].messages;
+  assert.deepEqual(followUp.map((m) => m.role), ["system", "user", "assistant", "tool", "tool"]);
+  assert.deepEqual(followUp[2].tool_calls.map((c) => c.id), ["call_a", "call_b"]);
+  assert.deepEqual(followUp.slice(3).map((m) => m.tool_call_id), ["call_a", "call_b"]);
+  assert.match(followUp[3].content, /lisbon-trip\.md/);
+  assert.match(followUp[4].content, /a book about bread/);
 });

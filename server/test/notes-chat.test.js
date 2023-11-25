@@ -8,7 +8,7 @@ import { createApp } from "../src/app.js";
 import { indexInBackground } from "../src/knowledge-state.js";
 import { loadKnowledge } from "../src/knowledge.js";
 import { streamModel } from "../src/llm.js";
-import { sse, sseFunctionCall, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseToolCall, withFakeOpenAI } from "./helpers/fake-openai.js";
 import { WordEmbeddings } from "./helpers/word-embeddings.js";
 
 process.env.OPENAI_API_KEY = "test-key";
@@ -92,7 +92,7 @@ test("a note that tries to give instructions stays inside one escaped note block
 
 test("the model reads a whole note: the browser gets sources, reading, tokens and the note reaches the model", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
-    if (seen.length === 1) return sseFunctionCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+    if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
     sse(res, ["Back on ", "Tuesday"]);
     res.end("data: [DONE]\n\n");
   });
@@ -100,17 +100,17 @@ test("the model reads a whole note: the browser gets sources, reading, tokens an
   assert.equal(events[0].data.sources[0], "lisbon-trip.md");
   assert.deepEqual(events[1].data, { source: "lisbon-trip.md" });
   assert.equal(requests.length, 2);
-  assert.equal(requests[0].functions[0].name, "read_note");
-  assert.equal(requests[1].functions, undefined);
+  assert.equal(requests[0].tools[0].function.name, "read_note");
+  assert.equal(requests[1].tools, undefined);
   const note = requests[1].messages.at(-1);
-  assert.equal(note.role, "function");
+  assert.equal(note.role, "tool");
   assert.match(note.content, /^<note source="lisbon-trip\.md">/);
   assert.match(note.content, /Flights: out on Friday 12 May/);
 });
 
 test("a read_note call for a file outside the notes folder leaks nothing and sends no reading event", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
-    if (seen.length === 1) return sseFunctionCall(res, "read_note", ['{"source":"../package.json"}']);
+    if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"../package.json"}']);
     sse(res, ["I could not read that."]);
     res.end("data: [DONE]\n\n");
   });

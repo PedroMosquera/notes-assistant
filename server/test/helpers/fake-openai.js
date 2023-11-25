@@ -2,7 +2,7 @@ import http from "node:http";
 
 // Stands in for the OpenAI chat completions endpoint. The behaviour function
 // gets the parsed request body and the response, and writes a reply with sse
-// or sseFunctionCall, so a test decides what the model says and can record
+// or sseToolCalls, so a test decides what the model says and can record
 // what was sent.
 export async function withFakeOpenAI(behaviour, fn) {
   const server = http.createServer((req, res) => {
@@ -42,12 +42,18 @@ export const sse = (res, deltas, { stall = false } = {}) => {
   if (!stall) res.write(chunk({}, "stop"));
 };
 
-// Streams a function call the way the API does: the name first, then the
-// arguments in pieces, then a finish reason of function_call.
-export const sseFunctionCall = (res, name, argumentPieces) => {
+// Streams tool calls the way the API does: for each call its id and name
+// first, then the arguments in pieces, and a finish reason of tool_calls.
+// calls is [{ name, pieces, id? }].
+export const sseToolCalls = (res, calls) => {
   startStream(res);
-  res.write(chunk({ role: "assistant", content: null, function_call: { name, arguments: "" } }));
-  for (const piece of argumentPieces) res.write(chunk({ function_call: { arguments: piece } }));
-  res.write(chunk({}, "function_call"));
+  res.write(chunk({ role: "assistant", content: null }));
+  calls.forEach(({ name, pieces, id = `call_${index + 1}` }, index) => {
+    res.write(chunk({ tool_calls: [{ index, id, type: "function", function: { name, arguments: "" } }] }));
+    for (const piece of pieces) res.write(chunk({ tool_calls: [{ index, function: { arguments: piece } }] }));
+  });
+  res.write(chunk({}, "tool_calls"));
   res.end("data: [DONE]\n\n");
 };
+
+export const sseToolCall = (res, name, pieces) => sseToolCalls(res, [{ name, pieces, id: "call_1" }]);

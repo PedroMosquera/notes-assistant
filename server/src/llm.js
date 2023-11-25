@@ -2,9 +2,9 @@ import { CallbackManager } from "langchain/callbacks";
 import { ChatOpenAI } from "langchain/chat_models/openai";
 import {
   AIMessage,
-  FunctionMessage,
   HumanMessage,
   SystemMessage,
+  ToolMessage,
 } from "langchain/schema";
 import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, runTool } from "./tools.js";
@@ -78,34 +78,32 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   };
   const offerTool = Boolean(readNote && notes?.length);
   const conversation = toChatMessages(messages, notes, offerTool);
-  let reply;
-  try {
-    reply = await chat.call(conversation, { signal, ...(offerTool && { functions: [READ_NOTE] }) });
-  } catch (err) {
-    // langchain parses the arguments of a streamed tool call to count tokens,
-    // so arguments that are not JSON arrive here as a SyntaxError.
-    if (!(err instanceof SyntaxError) || !offerTool) throw err;
-    console.error("tool call refused: arguments are not JSON");
-    conversation.push(new SystemMessage("The tool call was not valid. Answer from the notes you have."));
-    await chat.call(conversation, { signal });
-    return finish();
-  }
-  const call = reply.additional_kwargs?.function_call;
-  if (!call) return finish();
+  const reply = await chat.call(conversation, {
+    signal,
+    ...(offerTool && { tools: [{ type: "function", function: READ_NOTE }] }),
+  });
+  const calls = reply.additional_kwargs?.tool_calls ?? [];
+  if (calls.length === 0) return finish();
   signal?.throwIfAborted();
-  if (call.name !== READ_NOTE.name) {
-    // The name is the model's invention, and the API rejects a function
-    // message whose name is not valid, so the call is not echoed back.
+  if (calls.some((call) => call.function?.name !== READ_NOTE.name)) {
+    // The name is the model's invention, and the API rejects an assistant
+    // message whose tool name is not valid, so the calls are not echoed back.
     console.error("tool call refused: unknown tool");
     conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
     await chat.call(conversation, { signal });
     return finish();
   }
-  const result = runTool(call.name, call.arguments, readNote);
-  if (result.reason) console.error("tool call refused:", result.reason);
-  if (result.source) await onRead?.(result.source);
+  const results = [];
+  for (const call of calls) {
+    const result = runTool(call.function.name, call.function.arguments, readNote);
+    if (result.reason) console.error("tool call refused:", result.reason);
+    if (result.source) await onRead?.(result.source);
+    results.push(new ToolMessage(result.text, call.id));
+  }
   signal?.throwIfAborted();
-  conversation.push(reply, new FunctionMessage(result.text, call.name));
+  // The streamed calls carry an index that is not part of the request format.
+  const echoed = calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }));
+  conversation.push(new AIMessage({ content: reply.content, additional_kwargs: { tool_calls: echoed } }), ...results);
   await chat.call(conversation, { signal });
   finish();
 }
