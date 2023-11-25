@@ -14,6 +14,10 @@ import { READ_NOTE, runTool } from "./tools.js";
 // rounds included.
 const REQUEST_TIMEOUT_MS = 60_000;
 
+// Each call is a note of up to 6000 characters that is sent to the model, and
+// every one of them still needs an answer or the API refuses the follow-up.
+const MAX_CALLS_PER_REPLY = 3;
+
 function toChatMessages(messages, notes, tools) {
   return [
     new SystemMessage(buildSystemPrompt(notes, { tools })),
@@ -94,7 +98,11 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
     return finish();
   }
   const results = [];
-  for (const call of calls) {
+  for (const [i, call] of calls.entries()) {
+    if (i >= MAX_CALLS_PER_REPLY) {
+      results.push(new ToolMessage("This call was not run: too many calls in one reply.", call.id));
+      continue;
+    }
     const result = runTool(call.function.name, call.function.arguments, readNote);
     if (result.reason) console.error("tool call refused:", result.reason);
     if (result.source) await onRead?.(result.source);

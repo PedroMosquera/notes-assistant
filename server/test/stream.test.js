@@ -499,3 +499,34 @@ test("answers every call of a reply that asks for two notes at once, each under 
   assert.match(followUp[3].content, /lisbon-trip\.md/);
   assert.match(followUp[4].content, /a book about bread/);
 });
+
+test("runs at most three calls of a reply and tells the model about the rest", async () => {
+  const requests = [];
+  const read = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) {
+        return sseToolCalls(
+          res,
+          Array.from({ length: 5 }, (_, i) => ({ id: `call_${i}`, name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] }))
+        );
+      }
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, {
+        notes: lisbon,
+        readNote,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+    }
+  );
+  assert.equal(read.length, 3);
+  const results = requests[1].messages.filter((m) => m.role === "tool");
+  assert.deepEqual(results.map((m) => m.tool_call_id), ["call_0", "call_1", "call_2", "call_3", "call_4"]);
+  assert.ok(results.slice(0, 3).every((m) => m.content.includes("<note")));
+  assert.ok(results.slice(3).every((m) => !m.content.includes("<note") && /not run/.test(m.content)));
+});
