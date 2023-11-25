@@ -87,6 +87,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   const conversation = toChatMessages(messages, notes, offerTool);
   let roundsLeft = offerTool ? MAX_TOOL_ROUNDS : 0;
   let executed = 0;
+  const alreadyRead = new Set();
   for (;;) {
     const offer = roundsLeft > 0;
     const reply = await chat.call(conversation, {
@@ -111,8 +112,13 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
         results.push(new ToolMessage("This call was not run: too many calls.", call.id));
         continue;
       }
-      executed += 1;
       const result = runTool(call.function.name, call.function.arguments, readNote);
+      if (result.source && alreadyRead.has(result.source)) {
+        results.push(new ToolMessage("That note was already read in this conversation turn. Use the earlier result.", call.id));
+        continue;
+      }
+      executed += 1;
+      if (result.source) alreadyRead.add(result.source);
       if (result.reason) console.error("tool call refused:", result.reason);
       if (result.source) await onRead?.(result.source);
       results.push(new ToolMessage(result.text, call.id));

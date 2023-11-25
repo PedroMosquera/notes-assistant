@@ -109,6 +109,9 @@ test("requests the pinned gpt-3.5-turbo-1106 snapshot with streaming on", async 
 const lisbon = [{ source: "lisbon-trip.md", text: "Flights: out on Friday" }];
 const wholeNotes = new Map([["lisbon-trip.md", "Flights: out on Friday 12 May, back on Tuesday."]]);
 const readNote = (source) => wholeNotes.get(source);
+const numbered = new Map(Array.from({ length: 8 }, (_, i) => [`n${i}.md`, `Note ${i}.`]));
+const readNumbered = (source) => numbered.get(source);
+const args = (i) => `{"source":"n${i}.md"}`;
 
 test("offers read_note, runs the call the model makes and sends the result back", async () => {
   const requests = [];
@@ -217,7 +220,7 @@ test("lets the model read again after a read, up to three tool rounds, and then 
   await withFakeOpenAI(
     (body, res) => {
       requests.push(body);
-      if (body.tools) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      if (body.tools) return sseToolCall(res, "read_note", [args(requests.length)]);
       sse(res, ["Final answer."]);
       res.end("data: [DONE]\n\n");
     },
@@ -225,7 +228,7 @@ test("lets the model read again after a read, up to three tool rounds, and then 
       const tokens = [];
       await streamModel([{ role: "user", content: "when do we fly back?" }], (t) => tokens.push(t), {
         notes: lisbon,
-        readNote,
+        readNote: readNumbered,
         onRead: (source) => read.push(source),
         configuration,
       });
@@ -245,8 +248,8 @@ test("stops running calls after five in one request and answers the rest as not 
       requests.push(body);
       if (body.tools) {
         return sseToolCalls(res, [
-          { id: `a${requests.length}`, name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
-          { id: `b${requests.length}`, name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+          { id: `a${requests.length}`, name: "read_note", pieces: [args(requests.length * 2)] },
+          { id: `b${requests.length}`, name: "read_note", pieces: [args(requests.length * 2 + 1)] },
         ]);
       }
       sse(res, ["ok"]);
@@ -255,7 +258,7 @@ test("stops running calls after five in one request and answers the rest as not 
     async (configuration) => {
       await streamModel([{ role: "user", content: "hi" }], () => {}, {
         notes: lisbon,
-        readNote,
+        readNote: readNumbered,
         onRead: (source) => read.push(source),
         configuration,
       });
@@ -536,9 +539,41 @@ test("runs at most three calls of a reply and tells the model about the rest", a
       if (requests.length === 1) {
         return sseToolCalls(
           res,
-          Array.from({ length: 5 }, (_, i) => ({ id: `call_${i}`, name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] }))
+          Array.from({ length: 5 }, (_, i) => ({ id: `call_${i}`, name: "read_note", pieces: [args(i)] }))
         );
       }
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, {
+        notes: lisbon,
+        readNote: readNumbered,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+    }
+  );
+  assert.equal(read.length, 3);
+  const results = requests[1].messages.filter((m) => m.role === "tool");
+  assert.deepEqual(results.map((m) => m.tool_call_id), ["call_0", "call_1", "call_2", "call_3", "call_4"]);
+  assert.ok(results.slice(0, 3).every((m) => m.content.includes("<note")));
+  assert.ok(results.slice(3).every((m) => !m.content.includes("<note") && /not run/.test(m.content)));
+});
+
+test("does not send the same note twice in one request", async () => {
+  const requests = [];
+  const read = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) {
+        return sseToolCalls(res, [
+          { id: "call_a", name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+          { id: "call_b", name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+        ]);
+      }
+      if (requests.length === 2) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
       sse(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
@@ -551,9 +586,9 @@ test("runs at most three calls of a reply and tells the model about the rest", a
       });
     }
   );
-  assert.equal(read.length, 3);
-  const results = requests[1].messages.filter((m) => m.role === "tool");
-  assert.deepEqual(results.map((m) => m.tool_call_id), ["call_0", "call_1", "call_2", "call_3", "call_4"]);
-  assert.ok(results.slice(0, 3).every((m) => m.content.includes("<note")));
-  assert.ok(results.slice(3).every((m) => !m.content.includes("<note") && /not run/.test(m.content)));
+  assert.deepEqual(read, ["lisbon-trip.md"]);
+  const results = requests[2].messages.filter((m) => m.role === "tool");
+  assert.equal(results.length, 3);
+  assert.equal(results.filter((m) => m.content.includes("<note")).length, 1);
+  assert.ok(results.slice(1).every((m) => /already read/.test(m.content)));
 });
