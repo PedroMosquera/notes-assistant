@@ -211,32 +211,59 @@ for (const [label, args] of [
   });
 }
 
-test("allows one tool round only: the follow-up request offers no tools and a second call is ignored", async () => {
+test("lets the model read again after a read, up to three tool rounds, and then asks for the answer without tools", async () => {
   const requests = [];
+  const read = [];
   await withFakeOpenAI(
     (body, res) => {
       requests.push(body);
-      if (requests.length <= 2) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
-      sse(res, ["unexpected"]);
+      if (body.tools) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sse(res, ["Final answer."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
-      const read = [];
-      await assert.rejects(
-        streamModel([{ role: "user", content: "when do we fly back?" }], () => {}, {
-          notes: lisbon,
-          readNote,
-          onRead: (source) => read.push(source),
-          configuration,
-        }),
-        /no text/
-      );
-      assert.deepEqual(read, ["lisbon-trip.md"]);
+      const tokens = [];
+      await streamModel([{ role: "user", content: "when do we fly back?" }], (t) => tokens.push(t), {
+        notes: lisbon,
+        readNote,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+      assert.deepEqual(tokens, ["Final answer."]);
     }
   );
-  assert.equal(requests.length, 2);
-  assert.ok(requests[0].tools);
-  assert.equal(requests[1].tools, undefined);
+  assert.equal(requests.length, 4);
+  assert.deepEqual(requests.map((r) => Boolean(r.tools)), [true, true, true, false]);
+  assert.equal(read.length, 3);
+});
+
+test("stops running calls after five in one request and answers the rest as not run", async () => {
+  const requests = [];
+  const read = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (body.tools) {
+        return sseToolCalls(res, [
+          { id: `a${requests.length}`, name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+          { id: `b${requests.length}`, name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+        ]);
+      }
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, {
+        notes: lisbon,
+        readNote,
+        onRead: (source) => read.push(source),
+        configuration,
+      });
+    }
+  );
+  assert.equal(read.length, 5);
+  const last = requests.at(-1).messages.filter((m) => m.role === "tool").at(-1);
+  assert.match(last.content, /not run/);
 });
 
 test("does not offer read_note when there is no way to read a note", async () => {

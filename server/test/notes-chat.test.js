@@ -101,7 +101,7 @@ test("the model reads a whole note: the browser gets sources, reading, tokens an
   assert.deepEqual(events[1].data, { source: "lisbon-trip.md" });
   assert.equal(requests.length, 2);
   assert.equal(requests[0].tools[0].function.name, "read_note");
-  assert.equal(requests[1].tools, undefined);
+  assert.ok(requests[1].tools, "the model may read another note");
   const note = requests[1].messages.at(-1);
   assert.equal(note.role, "tool");
   assert.match(note.content, /^<note source="lisbon-trip\.md">/);

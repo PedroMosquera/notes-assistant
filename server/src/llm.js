@@ -14,9 +14,12 @@ import { READ_NOTE, runTool } from "./tools.js";
 // rounds included.
 const REQUEST_TIMEOUT_MS = 60_000;
 
-// Each call is a note of up to 6000 characters that is sent to the model, and
-// every one of them still needs an answer or the API refuses the follow-up.
+// Each call sends a note of up to 6000 characters back to the model and each
+// round is another billed request. A call over a cap still gets an answer,
+// because the API refuses a follow-up with a tool call left unanswered.
+const MAX_TOOL_ROUNDS = 3;
 const MAX_CALLS_PER_REPLY = 3;
+const MAX_CALLS_PER_REQUEST = 5;
 
 function toChatMessages(messages, notes, tools) {
   return [
@@ -82,36 +85,41 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   };
   const offerTool = Boolean(readNote && notes?.length);
   const conversation = toChatMessages(messages, notes, offerTool);
-  const reply = await chat.call(conversation, {
-    signal,
-    ...(offerTool && { tools: [{ type: "function", function: READ_NOTE }] }),
-  });
-  const calls = reply.additional_kwargs?.tool_calls ?? [];
-  if (calls.length === 0) return finish();
-  signal?.throwIfAborted();
-  if (calls.some((call) => call.function?.name !== READ_NOTE.name)) {
-    // The name is the model's invention, and the API rejects an assistant
-    // message whose tool name is not valid, so the calls are not echoed back.
-    console.error("tool call refused: unknown tool");
-    conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
-    await chat.call(conversation, { signal });
-    return finish();
-  }
-  const results = [];
-  for (const [i, call] of calls.entries()) {
-    if (i >= MAX_CALLS_PER_REPLY) {
-      results.push(new ToolMessage("This call was not run: too many calls in one reply.", call.id));
+  let roundsLeft = offerTool ? MAX_TOOL_ROUNDS : 0;
+  let executed = 0;
+  for (;;) {
+    const offer = roundsLeft > 0;
+    const reply = await chat.call(conversation, {
+      signal,
+      ...(offer && { tools: [{ type: "function", function: READ_NOTE }] }),
+    });
+    const calls = offer ? reply.additional_kwargs?.tool_calls ?? [] : [];
+    if (calls.length === 0) return finish();
+    roundsLeft -= 1;
+    signal?.throwIfAborted();
+    if (calls.some((call) => call.function?.name !== READ_NOTE.name)) {
+      // The name is the model's invention, and the API rejects an assistant
+      // message whose tool name is not valid, so the calls are not echoed back.
+      console.error("tool call refused: unknown tool");
+      conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
+      roundsLeft = 0;
       continue;
     }
-    const result = runTool(call.function.name, call.function.arguments, readNote);
-    if (result.reason) console.error("tool call refused:", result.reason);
-    if (result.source) await onRead?.(result.source);
-    results.push(new ToolMessage(result.text, call.id));
+    const results = [];
+    for (const [i, call] of calls.entries()) {
+      if (i >= MAX_CALLS_PER_REPLY || executed >= MAX_CALLS_PER_REQUEST) {
+        results.push(new ToolMessage("This call was not run: too many calls.", call.id));
+        continue;
+      }
+      executed += 1;
+      const result = runTool(call.function.name, call.function.arguments, readNote);
+      if (result.reason) console.error("tool call refused:", result.reason);
+      if (result.source) await onRead?.(result.source);
+      results.push(new ToolMessage(result.text, call.id));
+    }
+    signal?.throwIfAborted();
+    // The streamed calls carry an index that is not part of the request format.
+    const echoed = calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }));
+    conversation.push(new AIMessage({ content: reply.content, additional_kwargs: { tool_calls: echoed } }), ...results);
   }
-  signal?.throwIfAborted();
-  // The streamed calls carry an index that is not part of the request format.
-  const echoed = calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }));
-  conversation.push(new AIMessage({ content: reply.content, additional_kwargs: { tool_calls: echoed } }), ...results);
-  await chat.call(conversation, { signal });
-  finish();
 }
