@@ -11,6 +11,6 @@
   "dependencies": {
     "dotenv": "16.0.3",
     "express": "4.18.2",
-    "langchain": "0.0.196"
+    "langchain": "0.0.202"
   }
 }
