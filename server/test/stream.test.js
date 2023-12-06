@@ -592,3 +592,28 @@ test("does not send the same note twice in one request", async () => {
   assert.equal(results.filter((m) => m.content.includes("<note")).length, 1);
   assert.ok(results.slice(1).every((m) => /already read/.test(m.content)));
 });
+
+test("ignores a tool call in the reply to a request that offered no tools, and fails for lack of text", async () => {
+  const requests = [];
+  const read = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      sseToolCall(res, "read_note", [args(requests.length)]);
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "hi" }], () => {}, {
+          notes: lisbon,
+          readNote: readNumbered,
+          onRead: (source) => read.push(source),
+          configuration,
+        }),
+        /no text/
+      );
+    }
+  );
+  assert.equal(requests.length, 4);
+  assert.equal(requests.at(-1).tools, undefined);
+  assert.equal(read.length, 3);
+});
