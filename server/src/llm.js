@@ -1,5 +1,5 @@
 import { CallbackManager } from "langchain/callbacks";
-import { ChatOpenAI } from "langchain/chat_models/openai";
+import { ChatOpenAI } from "@langchain/openai";
 import {
   AIMessage,
   HumanMessage,
