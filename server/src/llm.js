@@ -5,7 +5,7 @@ import {
   HumanMessage,
   SystemMessage,
   ToolMessage,
-} from "langchain/schema";
+} from "@langchain/core/messages";
 import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, runTool } from "./tools.js";
 
