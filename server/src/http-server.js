@@ -12,3 +12,12 @@ export function createHttpServer(app, { maxHeaderSize = 8192, requestTimeoutMs =
     app
   );
 }
+
+// The Host check in app.js only stops DNS rebinding. Another machine on the
+// network can send any Host header, so the server must not be reachable from it.
+export function listenLocal(server, port) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => resolve(server));
+  });
+}

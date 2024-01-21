@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import net from "node:net";
 import express from "express";
-import { createHttpServer } from "../src/http-server.js";
+import { createHttpServer, listenLocal } from "../src/http-server.js";
 
 const app = express();
 app.get("/", (_req, res) => res.send("ok"));
@@ -47,6 +47,15 @@ test("closes a request whose body never arrives", { timeout: 5000 }, async () =>
   try {
     const reply = await raw(server.address().port, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{");
     assert.match(reply, /^HTTP\/1\.1 408/);
+  } finally {
+    server.close();
+  }
+});
+
+test("listens on the loopback address only, so the network cannot reach the key", async () => {
+  const server = await listenLocal(createHttpServer(app), 0);
+  try {
+    assert.equal(server.address().address, "127.0.0.1");
   } finally {
     server.close();
   }

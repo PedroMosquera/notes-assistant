@@ -11,7 +11,7 @@ const { streamModel } = await import("./llm.js");
 const { loadKnowledge } = await import("./knowledge.js");
 const { OpenAIEmbeddings } = await import("langchain/embeddings/openai");
 const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
-const { createHttpServer } = await import("./http-server.js");
+const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
 
@@ -36,7 +36,6 @@ const notes = process.env.NOTES_DIR
   : readyNotes(null);
 
 const port = process.env.PORT || 3001;
-const server = createHttpServer(createApp({ stream: streamModel, notes, log: console.log })).listen(port, () => {
-  console.log(`server listening on ${port}`);
-});
+const server = await listenLocal(createHttpServer(createApp({ stream: streamModel, notes, log: console.log })), port);
+console.log(`server listening on http://127.0.0.1:${port}`);
 shutdownOnSignal(server);
