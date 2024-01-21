@@ -90,7 +90,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   const alreadyRead = new Set();
   for (;;) {
     const offer = roundsLeft > 0;
-    const reply = await chat.call(conversation, {
+    const reply = await chat.invoke(conversation, {
       signal,
       ...(offer && { tools: [{ type: "function", function: READ_NOTE }] }),
     });
