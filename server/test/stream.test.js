@@ -27,6 +27,29 @@ test("delivers each request's tokens only to its own caller", async () => {
   );
 });
 
+test("delivers every token before the reply ends, even with langchain callbacks set to run in the background", async () => {
+  process.env.LANGCHAIN_CALLBACKS_BACKGROUND = "true";
+  try {
+    await withFakeOpenAI(
+      (_body, res) => {
+        sse(res, ["a", "b"]);
+        res.end("data: [DONE]\n\n");
+      },
+      async (configuration) => {
+        const tokens = [];
+        const slow = async (t) => {
+          await new Promise((r) => setTimeout(r, 20));
+          tokens.push(t);
+        };
+        await streamModel([{ role: "user", content: "hi" }], slow, { configuration });
+        assert.deepEqual(tokens, ["a", "b"]);
+      }
+    );
+  } finally {
+    delete process.env.LANGCHAIN_CALLBACKS_BACKGROUND;
+  }
+});
+
 test("rejects promptly when the provider refuses the request", { timeout: 5000 }, async () => {
   await withFakeOpenAI(
     (_body, res) => {

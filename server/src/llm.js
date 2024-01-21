@@ -52,32 +52,18 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
   }
 }
 
-// The token callback is bound to the model instance, so each request gets its
-// own model. A shared one would send tokens to whichever handler was set last.
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-async function runConversation(messages, onToken, { notes, readNote, onRead, chat, configuration, signal, timeout }) {
+async function runConversation(messages, onToken, { notes, readNote, onRead, configuration, signal, timeout }) {
   let tokens = 0;
-  chat ??= new ChatOpenAI(
-    {
-      modelName: "gpt-3.5-turbo-1106",
-      temperature: 0.2,
-      maxTokens: 512,
-      streaming: true,
-      maxRetries: 0,
-      timeout,
-      configuration,
-      callbacks: [
-        {
-          handleLLMNewToken: async (token) => {
-            if (!token) return;
-            tokens += 1;
-            await onToken(token);
-          },
-        },
-      ],
-    }
-  );
+  const chat = new ChatOpenAI({
+    modelName: "gpt-3.5-turbo-1106",
+    temperature: 0.2,
+    maxTokens: 512,
+    maxRetries: 0,
+    timeout,
+    configuration,
+  });
   // A reply that is empty, or only another tool call, would otherwise end the
   // stream with done and nothing to show.
   const finish = () => {
@@ -90,11 +76,21 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
   const alreadyRead = new Set();
   for (;;) {
     const offer = roundsLeft > 0;
-    const reply = await chat.invoke(conversation, {
+    // Tokens are read from the stream rather than a callback handler, which
+    // langchain runs in the background when LANGCHAIN_CALLBACKS_BACKGROUND is set.
+    const stream = await chat.stream(conversation, {
       signal,
       ...(offer && { tools: [{ type: "function", function: READ_NOTE }] }),
     });
-    const calls = offer ? reply.additional_kwargs?.tool_calls ?? [] : [];
+    let reply;
+    for await (const chunk of stream) {
+      if (chunk.content) {
+        tokens += 1;
+        await onToken(chunk.content);
+      }
+      reply = reply ? reply.concat(chunk) : chunk;
+    }
+    const calls = offer ? reply?.additional_kwargs.tool_calls ?? [] : [];
     if (calls.length === 0) return finish();
     roundsLeft -= 1;
     signal?.throwIfAborted();
