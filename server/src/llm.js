@@ -1,4 +1,3 @@
-import { CallbackManager } from "langchain/callbacks";
 import { ChatOpenAI } from "@langchain/openai";
 import {
   AIMessage,
@@ -68,14 +67,15 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, cha
       maxRetries: 0,
       timeout,
       configuration,
-      callbackManager: CallbackManager.fromHandlers({
-        alwaysVerbose: true,
-        handleLLMNewToken: async (token) => {
-          if (!token) return;
-          tokens += 1;
-          await onToken(token);
+      callbacks: [
+        {
+          handleLLMNewToken: async (token) => {
+            if (!token) return;
+            tokens += 1;
+            await onToken(token);
+          },
         },
-      }),
+      ],
     }
   );
   // A reply that is empty, or only another tool call, would otherwise end the
