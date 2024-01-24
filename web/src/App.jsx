@@ -3,7 +3,7 @@ import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
-import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
+import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyboardHint, partialNote, placeholderText } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
@@ -17,21 +17,26 @@ export default function App() {
   const conversation = useRef(0);
   const input = useRef(null);
   const controller = useRef(null);
-  const [notesInfo, setNotesInfo] = useState(null);
+  const [notesPoll, setNotesPoll] = useState({ info: null, failures: 0 });
+  const notesInfo = notesPoll.info;
   const [copied, setCopied] = useState({ index: -1, ok: true });
 
   useEffect(() => {
-    if (notesInfo !== null && !isIndexing(notesInfo)) return;
+    const delay = nextPollDelay(notesPoll.info, notesPoll.failures);
+    if (delay === null) return;
     const timer = setTimeout(
       () =>
         fetch("/api/notes")
-          .then((res) => res.json())
-          .then(setNotesInfo)
-          .catch(() => setNotesInfo({ state: "unknown", noteCount: 0 })),
-      notesInfo === null ? 0 : 1500
+          .then((res) => {
+            if (!res.ok) throw new Error(`status ${res.status}`);
+            return res.json();
+          })
+          .then((info) => setNotesPoll({ info, failures: 0 }))
+          .catch(() => setNotesPoll((poll) => ({ ...poll, failures: poll.failures + 1 }))),
+      delay
     );
     return () => clearTimeout(timer);
-  }, [notesInfo]);
+  }, [notesPoll]);
 
   const following = useRef(true);
   useEffect(() => {

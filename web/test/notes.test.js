@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeNotes, emptyThreadText, isIndexing } from "../src/notes.js";
+import { describeNotes, emptyThreadText, nextPollDelay } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -11,7 +11,6 @@ test("says when there is no notes folder, no readable note or no answer yet", ()
   assert.match(describeNotes({ state: "off", noteCount: 0 }), /Replies come from the model alone/);
   assert.match(describeNotes({ state: "ready", noteCount: 0 }), /No notes loaded/);
   assert.equal(describeNotes(null), null);
-  assert.equal(describeNotes({ state: "unknown", noteCount: 0 }), null);
 });
 
 test("says that indexing is under way and that chatting works meanwhile", () => {
@@ -28,11 +27,18 @@ test("an older server without a state is read from its count", () => {
   assert.equal(describeNotes({ noteCount: 3 }), "3 notes loaded");
 });
 
-test("only the indexing state is polled again", () => {
-  assert.equal(isIndexing({ state: "indexing" }), true);
-  for (const info of [{ state: "ready" }, { state: "failed" }, { state: "off" }, null]) {
-    assert.equal(isIndexing(info), false);
+test("asks at once, then again only while the notes are indexing", () => {
+  assert.equal(nextPollDelay(null, 0), 0);
+  assert.equal(nextPollDelay({ state: "indexing" }, 0), 1500);
+  for (const info of [{ state: "ready" }, { state: "failed" }, { state: "off" }]) {
+    assert.equal(nextPollDelay(info, 0), null);
   }
+});
+
+test("a failed request is tried again, later each time up to 30 seconds", () => {
+  assert.deepEqual([1, 2, 3, 4].map((n) => nextPollDelay(null, n)), [1500, 3000, 6000, 12000]);
+  assert.equal(nextPollDelay(null, 10), 30000);
+  assert.equal(nextPollDelay({ state: "ready" }, 1), 1500);
 });
 
 test("the empty conversation says what to ask, depending on whether notes are there", () => {

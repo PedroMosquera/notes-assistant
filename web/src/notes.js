@@ -1,7 +1,7 @@
 // What the header says about the notes. info is the answer of GET /api/notes,
-// or null while it is unknown. A state of "unknown" is a request that failed.
+// or null while it is unknown.
 export function describeNotes(info) {
-  if (!info || info.state === "unknown") return null;
+  if (!info) return null;
   const state = info.state ?? (info.noteCount > 0 ? "ready" : "off");
   if (state === "indexing") return "Indexing notes. You can chat now, replies come without them until it is done.";
   if (state === "failed") return "The notes could not be loaded. Replies come from the model alone.";
@@ -11,7 +11,17 @@ export function describeNotes(info) {
     : "No notes loaded. Check that the folder holds markdown files.";
 }
 
-export const isIndexing = (info) => info?.state === "indexing";
+const POLL_MS = 1500;
+const MAX_POLL_MS = 30_000;
+
+// Milliseconds until the next GET /api/notes, or null when the answer will not
+// change. failures counts the requests that failed in a row, for example while
+// the server is still starting or restarting.
+export function nextPollDelay(info, failures) {
+  if (failures > 0) return Math.min(POLL_MS * 2 ** (failures - 1), MAX_POLL_MS);
+  if (info === null) return 0;
+  return info.state === "indexing" ? POLL_MS : null;
+}
 
 export function emptyThreadText(info) {
   if (info?.state === "indexing") return "Ask anything. Your notes will be used once they are indexed.";
