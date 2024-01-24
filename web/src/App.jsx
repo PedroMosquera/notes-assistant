@@ -6,7 +6,7 @@ import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, isIndexing } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyboardHint, partialNote, placeholderText } from "./hints.js";
-import { isNearBottom } from "./scroll.js";
+import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readEvents } from "./stream.js";
 
 export default function App() {
@@ -15,7 +15,6 @@ export default function App() {
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
   const conversation = useRef(0);
-  const end = useRef(null);
   const input = useRef(null);
   const controller = useRef(null);
   const [notesInfo, setNotesInfo] = useState(null);
@@ -47,7 +46,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (following.current) end.current?.scrollIntoView({ block: "end" });
+    if (following.current) scrollToBottom();
   }, [messages, status]);
 
   useEffect(() => {
@@ -183,7 +182,6 @@ export default function App() {
           )}
         </div>
       )}
-      <div ref={end} />
       <form className="ask" onSubmit={submit}>
         <label htmlFor="question">Message</label>
         <textarea
