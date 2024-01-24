@@ -9,7 +9,7 @@ dotenv.config({ path: path.join(root, ".env") });
 const { createApp } = await import("./app.js");
 const { streamModel } = await import("./llm.js");
 const { loadKnowledge } = await import("./knowledge.js");
-const { OpenAIEmbeddings } = await import("langchain/embeddings/openai");
+const { OpenAIEmbeddings } = await import("@langchain/openai");
 const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
