@@ -40,8 +40,9 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   app.post("/api/chat", async (req, res) => {
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });
-    // Every provider call is billed, so a browser that went away must stop them,
-    // including before the notes search has finished.
+    // Every provider call is billed, so a browser that went away must stop them.
+    // The notes search cannot be cancelled, but a page closed during it gets no
+    // chat call.
     const abort = new AbortController();
     res.on("close", () => {
       if (!res.writableFinished) abort.abort();
@@ -50,8 +51,8 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     let notes = [];
     if (knowledge) {
       try {
-        // The embeddings call retries with backoff, so a provider that is down
-        // would otherwise hold the chat before it starts.
+        // A provider that does not answer would otherwise hold the chat before
+        // it starts.
         let timer;
         const giveUp = new Promise((_, reject) => {
           timer = setTimeout(() => reject(new Error("search timed out")), searchTimeoutMs);

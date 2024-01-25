@@ -9,13 +9,14 @@ dotenv.config({ path: path.join(root, ".env") });
 const { createApp } = await import("./app.js");
 const { streamModel } = await import("./llm.js");
 const { loadKnowledge } = await import("./knowledge.js");
-const { OpenAIEmbeddings } = await import("@langchain/openai");
+const { openAIEmbeddings } = await import("./embeddings.js");
 const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
 
 const EMBEDDING_MODEL = "text-embedding-ada-002";
+const SEARCH_TIMEOUT_MS = 15_000;
 
 const notes = process.env.NOTES_DIR
   ? indexInBackground(async () => {
@@ -24,7 +25,7 @@ const notes = process.env.NOTES_DIR
       const knowledge = await loadKnowledge(
         path.resolve(root, process.env.NOTES_DIR),
         cachedEmbeddings(
-          new OpenAIEmbeddings({ modelName: EMBEDDING_MODEL, maxRetries: 2, timeout: 30_000 }),
+          openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: SEARCH_TIMEOUT_MS }),
           path.join(cacheDir, "embeddings.json"),
           EMBEDDING_MODEL,
           console.log
@@ -36,6 +37,6 @@ const notes = process.env.NOTES_DIR
   : readyNotes(null);
 
 const port = process.env.PORT || 3001;
-const server = await listenLocal(createHttpServer(createApp({ stream: streamModel, notes, log: console.log })), port);
+const server = await listenLocal(createHttpServer(createApp({ stream: streamModel, notes, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS })), port);
 console.log(`server listening on http://127.0.0.1:${port}`);
 shutdownOnSignal(server);

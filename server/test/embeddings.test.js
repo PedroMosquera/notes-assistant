@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openAIEmbeddings } from "../src/embeddings.js";
+import { withFakeOpenAI } from "./helpers/fake-openai.js";
+
+process.env.OPENAI_API_KEY = "test-key";
+
+test("a question is embedded with one request, never retried", { timeout: 10_000 }, async () => {
+  let requests = 0;
+  await withFakeOpenAI(
+    (_body, res) => {
+      requests += 1;
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "down" } }));
+    },
+    async (configuration) => {
+      const embeddings = openAIEmbeddings({ model: "text-embedding-ada-002", searchTimeoutMs: 1000, configuration });
+      await assert.rejects(embeddings.embedQuery("where is the router?"));
+    }
+  );
+  assert.equal(requests, 1);
+});
+
+test("a question whose embedding does not arrive is given up within the search time", { timeout: 10_000 }, async () => {
+  await withFakeOpenAI(
+    () => {},
+    async (configuration) => {
+      const embeddings = openAIEmbeddings({ model: "text-embedding-ada-002", searchTimeoutMs: 300, configuration });
+      const started = Date.now();
+      await assert.rejects(embeddings.embedQuery("where is the router?"));
+      assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+    }
+  );
+});
