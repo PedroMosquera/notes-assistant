@@ -292,6 +292,25 @@ test("stops running calls after five in one request and answers the rest as not 
   assert.match(last.content, /not run/);
 });
 
+test("stops offering read_note once five calls have run in the request", async () => {
+  const requests = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (body.tools) {
+        const n = requests.length * 3;
+        return sseToolCalls(res, [0, 1, 2].map((i) => ({ id: `c${n + i}`, name: "read_note", pieces: [args(n + i)] })));
+      }
+      sse(res, ["ok"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, readNote: readNumbered, configuration });
+    }
+  );
+  assert.deepEqual(requests.map((r) => Boolean(r.tools)), [true, true, false]);
+});
+
 test("does not offer read_note when there is no way to read a note", async () => {
   let body;
   await withFakeOpenAI(

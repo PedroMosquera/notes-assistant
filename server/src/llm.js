@@ -75,7 +75,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
   let executed = 0;
   const alreadyRead = new Set();
   for (;;) {
-    const offer = roundsLeft > 0;
+    const offer = roundsLeft > 0 && executed < MAX_CALLS_PER_REQUEST;
     // Tokens are read from the stream rather than a callback handler, which
     // langchain runs in the background when LANGCHAIN_CALLBACKS_BACKGROUND is set.
     const stream = await chat.stream(conversation, {
