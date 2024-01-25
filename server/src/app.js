@@ -2,6 +2,7 @@ import express from "express";
 import { describeFailure } from "./failure.js";
 import { readyNotes } from "./knowledge-state.js";
 import { parseMessages } from "./messages.js";
+import { escapeAttribute } from "./prompt.js";
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
@@ -76,7 +77,9 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     let outcome = "ok";
     try {
       if (notes.length > 0) {
-        send("sources", { sources: [...new Set(notes.map((n) => n.source))] });
+        // The reading event names a note as the model saw it, so this does too,
+        // or one note would show up as two.
+        send("sources", { sources: [...new Set(notes.map((n) => escapeAttribute(n.source)))] });
       }
       await stream(messages, (token) => (counts.tokens += 1, send("token", { token })), {
         notes,
