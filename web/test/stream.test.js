@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readEvents } from "../src/stream.js";
+import { readChatEvents, readEvents } from "../src/stream.js";
 
 function bodyOf(chunks) {
   const enc = new TextEncoder();
@@ -58,4 +58,19 @@ test("reads events whose lines end in CRLF, even when the CR and LF arrive apart
 
 test("drops an event that was cut off before its blank line", async () => {
   assert.deepEqual(await collect(bodyOf(['event: token\ndata: {"token":"a"}'])), []);
+});
+
+const drain = async (body) => {
+  const out = [];
+  for await (const e of readChatEvents(body)) out.push(e.event);
+  return out;
+};
+
+test("a reply that ends without done or error is not taken as finished", async () => {
+  await assert.rejects(drain(bodyOf(['event: token\ndata: {"token":"Hel"}\n\n'])), /ended early/);
+});
+
+test("a reply that ends with done or error ends normally", async () => {
+  assert.deepEqual(await drain(bodyOf(['event: token\ndata: {"token":"a"}\n\nevent: done\ndata: {}\n\n'])), ["token", "done"]);
+  assert.deepEqual(await drain(bodyOf(['event: error\ndata: {"error":"x","code":"unknown"}\n\n'])), ["error"]);
 });

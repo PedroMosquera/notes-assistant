@@ -7,7 +7,7 @@ import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyboardHint, partialNote, placeholderText } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
-import { readEvents } from "./stream.js";
+import { readChatEvents } from "./stream.js";
 
 export default function App() {
   const [messages, setMessages] = useState(() => loadConversation(browserStorage()));
@@ -76,7 +76,7 @@ export default function App() {
         signal: controller.current.signal,
       });
       if (!res.ok) throw await errorFromResponse(res);
-      for await (const { event, data } of readEvents(res.body)) {
+      for await (const { event, data } of readChatEvents(res.body)) {
         if (id !== conversation.current) return;
         if (event === "token") {
           setMessages((prev) => {

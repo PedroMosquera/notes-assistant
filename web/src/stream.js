@@ -18,3 +18,14 @@ export async function* readEvents(body) {
     }
   }
 }
+
+// A body that ends without done or error is a reply cut off on the way, for
+// example by a proxy, and must not be kept as a finished one.
+export async function* readChatEvents(body) {
+  let ended = false;
+  for await (const e of readEvents(body)) {
+    if (e.event === "done" || e.event === "error") ended = true;
+    yield e;
+  }
+  if (!ended) throw new Error("The reply ended early.");
+}
