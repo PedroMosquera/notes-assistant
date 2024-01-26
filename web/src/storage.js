@@ -30,10 +30,10 @@ export function loadConversation(storage) {
   }
 }
 
-// Replies cut off by Stop or an error are not stored. Returns whether the conversation was stored. Storage can be disabled or full,
-// and the chat must keep working either way. A conversation that cannot be
-// stored also removes the older copy, which would otherwise come back as a
-// shorter conversation than the one the user left.
+// Returns whether the conversation was stored. Replies cut off by Stop or an
+// error are left out. Storage can be disabled or full, and the chat must keep
+// working either way. A conversation that cannot be stored also removes the
+// older copy, which would otherwise come back shorter than the user left it.
 export function saveConversation(storage, messages) {
   try {
     const clean = messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean);

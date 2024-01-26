@@ -12,9 +12,7 @@ export async function errorFromResponse(res) {
   try {
     const data = await res.json();
     if (typeof data?.error === "string") return new ServerError(data.error, retryable ? "unavailable" : "request");
-  } catch {
-    // not JSON
-  }
+  } catch {}
   return retryable
     ? new ServerError("The server could not handle the request. Try again.", "unavailable")
     : new ServerError("The server refused the request.", "request");
