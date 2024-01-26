@@ -6,7 +6,7 @@ import {
   ToolMessage,
 } from "@langchain/core/messages";
 import { buildSystemPrompt } from "./prompt.js";
-import { READ_NOTE, runTool } from "./tools.js";
+import { READ_NOTE, readNoteCall } from "./tools.js";
 
 // Without a limit, a provider that never answers holds the browser's request
 // open until the user gives up. The limit is for the whole request, tool
@@ -108,7 +108,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
         results.push(new ToolMessage("This call was not run: too many calls.", call.id));
         continue;
       }
-      const result = runTool(call.function.name, call.function.arguments, readNote);
+      const result = readNoteCall(call.function.arguments, readNote);
       if (result.source && alreadyRead.has(result.source)) {
         results.push(new ToolMessage("That note was already read in this conversation turn. Use the earlier result.", call.id));
         continue;

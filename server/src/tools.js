@@ -15,11 +15,10 @@ export const READ_NOTE = {
   },
 };
 
-// Runs a model-requested tool call. The model's arguments are untrusted, so
-// every failure becomes a short message for the model instead of an exception,
-// plus a reason for the server log (never the arguments, which are untrusted).
-export function runTool(name, rawArgs, readNote) {
-  if (name !== READ_NOTE.name) return { text: "Unknown tool.", reason: "unknown tool" };
+// Runs a read_note call. The model's arguments are untrusted, so every failure
+// becomes a short message for the model instead of an exception, plus a reason
+// for the server log (never the arguments themselves).
+export function readNoteCall(rawArgs, readNote) {
   let args;
   try {
     args = JSON.parse(rawArgs);
