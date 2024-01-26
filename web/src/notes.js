@@ -4,7 +4,7 @@ export function describeNotes(info) {
   if (!info) return null;
   const state = info.state ?? (info.noteCount > 0 ? "ready" : "off");
   if (state === "indexing") return "Indexing notes. You can chat now, replies come without them until it is done.";
-  if (state === "failed") return "The notes could not be loaded. Replies come from the model alone.";
+  if (state === "failed") return "The notes could not be loaded. Replies come from the model alone. Check NOTES_DIR and the server log, then restart the server.";
   if (info.noteCount > 0) return `${info.noteCount} ${info.noteCount === 1 ? "note" : "notes"} loaded`;
   return state === "off"
     ? "No notes loaded. Replies come from the model alone."

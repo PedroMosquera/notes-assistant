@@ -21,6 +21,7 @@ test("says that indexing is under way and that chatting works meanwhile", () => 
 
 test("says that the notes could not be loaded", () => {
   assert.match(describeNotes({ state: "failed", noteCount: 0 }), /could not be loaded/);
+  assert.match(describeNotes({ state: "failed", noteCount: 0 }), /Check NOTES_DIR and the server log, then restart the server\./);
 });
 
 test("an older server without a state is read from its count", () => {
