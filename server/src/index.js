@@ -9,13 +9,12 @@ dotenv.config({ path: path.join(root, ".env") });
 const { createApp } = await import("./app.js");
 const { streamModel } = await import("./llm.js");
 const { loadKnowledge } = await import("./knowledge.js");
-const { openAIEmbeddings } = await import("./embeddings.js");
+const { EMBEDDING_MODEL, openAIEmbeddings } = await import("./embeddings.js");
 const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
 
-const EMBEDDING_MODEL = "text-embedding-ada-002";
 const SEARCH_TIMEOUT_MS = 15_000;
 
 const notes = process.env.NOTES_DIR

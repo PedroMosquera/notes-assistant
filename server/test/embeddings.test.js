@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openAIEmbeddings } from "../src/embeddings.js";
+import { EMBEDDING_MODEL, openAIEmbeddings } from "../src/embeddings.js";
 import { withFakeOpenAI } from "./helpers/fake-openai.js";
 
 process.env.OPENAI_API_KEY = "test-key";
@@ -31,4 +31,22 @@ test("a question whose embedding does not arrive is given up within the search t
       assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
     }
   );
+});
+
+test("embeds notes and questions with text-embedding-3-small", async () => {
+  const models = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      models.push(body.model);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      const data = [body.input].flat().map((_, index) => ({ object: "embedding", index, embedding: [0.6, 0.8] }));
+      res.end(JSON.stringify({ object: "list", data, model: body.model, usage: { prompt_tokens: 1, total_tokens: 1 } }));
+    },
+    async (configuration) => {
+      const embeddings = openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: 1000, configuration });
+      await embeddings.embedDocuments(["a note"]);
+      await embeddings.embedQuery("a question");
+    }
+  );
+  assert.deepEqual(models, ["text-embedding-3-small", "text-embedding-3-small"]);
 });

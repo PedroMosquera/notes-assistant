@@ -15,7 +15,7 @@ cp .env.example .env
 
 Put your OpenAI API key in `.env`. The key stays on the server and is never sent to the browser.
 
-To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks, hidden files and files over 1 MB are ignored. A folder with more than 1000 notes or 2 million characters is not indexed at all, because every chunk is sent to the embeddings API. The server logs how many chunks were embedded and how many came from the cache. Notes are split at markdown headings, and each excerpt keeps its heading path. The server starts at once and indexes in the background, so you can chat while the header says the notes are indexing. Embeddings are cached in `.cache/embeddings.json` by content, so restarting does not embed unchanged notes again. Delete the folder to start fresh.
+To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks, hidden files and files over 1 MB are ignored. A folder with more than 1000 notes or 2 million characters is not indexed at all, because every chunk is sent to the embeddings API. The server logs how many chunks were embedded and how many came from the cache. Notes are split at markdown headings, and each excerpt keeps its heading path. The server starts at once and indexes in the background, so you can chat while the header says the notes are indexing. Notes are embedded with `text-embedding-3-small`. Embeddings are cached in `.cache/embeddings.json` by model and content, so restarting does not embed unchanged notes again. Delete the folder to start fresh.
 
 ## Run
 
