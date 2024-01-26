@@ -79,3 +79,20 @@ test("a second signal exits at once", async () => {
   assert.deepEqual(codes, [1]);
   server.closeAllConnections();
 });
+
+test("closes the open connections before exiting, since nothing runs after exit", { timeout: 5000 }, async () => {
+  const server = await listen((_req, res) => {
+    res.writeHead(200);
+    res.write("start");
+  });
+  const order = [];
+  const close = server.closeAllConnections.bind(server);
+  server.closeAllConnections = () => (order.push("close"), close());
+  const proc = new EventEmitter();
+  shutdownOnSignal(server, { proc, exit: () => order.push("exit"), graceMs: 60_000, log: () => {} });
+  fetch(`http://localhost:${server.address().port}/`).then((r) => r.text()).catch(() => {});
+  await new Promise((r) => setTimeout(r, 100));
+  proc.emit("SIGINT");
+  proc.emit("SIGINT");
+  assert.deepEqual(order, ["close", "exit"]);
+});

@@ -14,8 +14,8 @@ export function shutdownOnSignal(server, { proc = process, exit = process.exit, 
     exit(code);
   };
   const forceExit = () => {
-    finish(1);
     server.closeAllConnections();
+    finish(1);
   };
   const onSignal = (signal) => {
     if (closing) return forceExit();
