@@ -44,10 +44,12 @@ export const sse = (res, deltas, { stall = false } = {}) => {
 
 // Streams tool calls the way the API does: for each call its id and name
 // first, then the arguments in pieces, and a finish reason of tool_calls.
-// calls is [{ name, pieces, id? }].
-export const sseToolCalls = (res, calls) => {
+// calls is [{ name, pieces, id? }]. text is what the model writes before the
+// calls, which some models do.
+export const sseToolCalls = (res, calls, { text = [] } = {}) => {
   startStream(res);
-  res.write(chunk({ role: "assistant", content: null }));
+  res.write(chunk({ role: "assistant", content: text.length ? "" : null }));
+  for (const t of text) res.write(chunk({ content: t }));
   calls.forEach(({ name, pieces, id = `call_${index + 1}` }, index) => {
     res.write(chunk({ tool_calls: [{ index, id, type: "function", function: { name, arguments: "" } }] }));
     for (const piece of pieces) res.write(chunk({ tool_calls: [{ index, function: { arguments: piece } }] }));

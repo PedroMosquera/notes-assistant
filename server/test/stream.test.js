@@ -311,6 +311,37 @@ test("stops offering read_note once five calls have run in the request", async (
   assert.deepEqual(requests.map((r) => Boolean(r.tools)), [true, true, false]);
 });
 
+test("keeps text written before a tool call apart from the answer that follows it", async () => {
+  const tokens = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { text: ["Let me ", "check."] });
+      sse(res, ["Final."]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], (t) => tokens.push(t), { notes: lisbon, readNote: readNumbered, configuration });
+    }
+  );
+  assert.equal(tokens.join(""), "Let me check.\n\nFinal.");
+});
+
+test("fails for lack of text when only the words before a tool call came, not the answer", async () => {
+  await withFakeOpenAI(
+    (body, res) => {
+      if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { text: ["Let me check."] });
+      sse(res, []);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await assert.rejects(
+        streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, readNote: readNumbered, configuration }),
+        /no text/
+      );
+    }
+  );
+});
+
 test("does not offer read_note when there is no way to read a note", async () => {
   let body;
   await withFakeOpenAI(

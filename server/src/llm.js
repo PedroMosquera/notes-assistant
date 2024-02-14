@@ -55,7 +55,6 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
 async function runConversation(messages, onToken, { notes, readNote, onRead, configuration, signal, timeout }) {
-  let tokens = 0;
   const chat = new ChatOpenAI({
     modelName: "gpt-3.5-turbo-0125",
     temperature: 0.2,
@@ -64,16 +63,12 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
     timeout,
     configuration,
   });
-  // A reply that is empty, or only another tool call, would otherwise end the
-  // stream with done and nothing to show.
-  const finish = () => {
-    if (tokens === 0) throw new Error("The model returned no text.");
-  };
   const offerTool = Boolean(readNote && notes?.length);
   const conversation = toChatMessages(messages, notes, offerTool);
   let roundsLeft = offerTool ? MAX_TOOL_ROUNDS : 0;
   let executed = 0;
   const alreadyRead = new Set();
+  let wroteBefore = false;
   for (;;) {
     const offer = roundsLeft > 0 && executed < MAX_CALLS_PER_REQUEST;
     // Tokens are read from the stream rather than a callback handler, which
@@ -83,15 +78,24 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
       ...(offer && { tools: [{ type: "function", function: READ_NOTE }] }),
     });
     let reply;
+    let tokens = 0;
     for await (const chunk of stream) {
       if (chunk.content) {
+        // Text the model wrote before a tool call is already on screen.
+        if (tokens === 0 && wroteBefore) await onToken("\n\n");
         tokens += 1;
         await onToken(chunk.content);
       }
       reply = reply ? reply.concat(chunk) : chunk;
     }
     const calls = offer ? reply?.additional_kwargs.tool_calls ?? [] : [];
-    if (calls.length === 0) return finish();
+    if (calls.length === 0) {
+      // An empty answer, or only words before a tool call, would otherwise
+      // end with done and nothing that answers the question.
+      if (tokens === 0) throw new Error("The model returned no text.");
+      return;
+    }
+    wroteBefore ||= tokens > 0;
     roundsLeft -= 1;
     signal?.throwIfAborted();
     if (calls.some((call) => call.function?.name !== READ_NOTE.name)) {
