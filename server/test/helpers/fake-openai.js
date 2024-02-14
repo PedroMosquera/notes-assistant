@@ -27,7 +27,7 @@ const chunk = (delta, finish_reason = null) =>
     id: "chatcmpl-test",
     object: "chat.completion.chunk",
     created: 1687000000,
-    model: "gpt-3.5-turbo-1106",
+    model: "gpt-3.5-turbo-0125",
     choices: [{ index: 0, delta, finish_reason }],
   })}\n\n`;
 

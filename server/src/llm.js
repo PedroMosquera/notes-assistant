@@ -57,7 +57,7 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
 async function runConversation(messages, onToken, { notes, readNote, onRead, configuration, signal, timeout }) {
   let tokens = 0;
   const chat = new ChatOpenAI({
-    modelName: "gpt-3.5-turbo-1106",
+    modelName: "gpt-3.5-turbo-0125",
     temperature: 0.2,
     maxTokens: 512,
     maxRetries: 0,
