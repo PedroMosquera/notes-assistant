@@ -68,6 +68,23 @@ test("langchain keeps the provider status and network code on the error it throw
   assert.equal(network, "unavailable");
 });
 
+test("tells an account out of credit apart from a rate limit", async () => {
+  let code;
+  await withFakeOpenAI(
+    (_body, res) => {
+      res.writeHead(429, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "You exceeded your current quota", type: "insufficient_quota", code: "insufficient_quota" } }));
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { configuration }).catch((err) => {
+        code = describeFailure(err).code;
+      });
+    }
+  );
+  assert.equal(code, "quota");
+  assert.doesNotMatch(describeFailure(withStatus(429)).error, /credit/);
+});
+
 test("gives up on a provider that stops answering and reports it as unavailable", { timeout: 5000 }, async () => {
   await withFakeOpenAI(
     () => {},
