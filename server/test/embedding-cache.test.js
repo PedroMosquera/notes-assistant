@@ -52,7 +52,7 @@ test("treats a corrupt cache file as empty and rebuilds it", async () => {
     const out = await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
     assert.deepEqual(inner.calls, [1]);
     assert.equal(out.length, 1);
-    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))).length, 1);
+    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8")).vectors).length, 1);
   });
 });
 
@@ -61,7 +61,7 @@ test("drops cached vectors for text that is no longer indexed", async () => {
     const inner = new WordEmbeddings();
     await cachedEmbeddings(inner, file, "m1").embedDocuments(["one", "two", "three"]);
     await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
-    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))).length, 1);
+    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8")).vectors).length, 1);
   });
 });
 
@@ -105,5 +105,20 @@ test("sends at most 100 new texts in one request by default", async () => {
     const inner = new WordEmbeddings();
     await cachedEmbeddings(inner, file, "m1").embedDocuments(Array.from({ length: 150 }, (_, i) => `text ${i}`));
     assert.deepEqual(inner.calls, [100, 50]);
+  });
+});
+
+test("a cache file of another shape or version is embedded again instead of read", async () => {
+  await withCacheFile(async (file) => {
+    await cachedEmbeddings(new WordEmbeddings(), file, "m1").embedDocuments(["one"]);
+    const saved = JSON.parse(await fs.readFile(file, "utf8"));
+    const vectors = saved.vectors ?? saved;
+    for (const content of ["null", "[1, 2]", "7", JSON.stringify(vectors), JSON.stringify({ version: 2, vectors })]) {
+      await fs.writeFile(file, content);
+      const inner = new WordEmbeddings();
+      await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
+      assert.deepEqual(inner.calls, [1], content.slice(0, 20));
+      assert.equal(JSON.parse(await fs.readFile(file, "utf8")).version, 1);
+    }
   });
 });
