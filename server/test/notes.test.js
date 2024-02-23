@@ -84,3 +84,10 @@ test("refuses a folder with more notes or more text than the limits, before anyt
     assert.equal((await loadNotes(dir, { maxNotes: 3, maxChars: 11 })).length, 3);
   });
 });
+
+test("orders notes by path the same way in every locale", async () => {
+  await withDir({ "b.md": "b", "a.md": "a", "C.md": "c", "_x.md": "x", "sub/a.md": "s" }, async (dir) => {
+    const sources = (await loadNotes(dir)).map((n) => n.source);
+    assert.deepEqual(sources, ["C.md", "_x.md", "a.md", "b.md", "sub/a.md"]);
+  });
+});
