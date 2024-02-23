@@ -25,6 +25,9 @@ export function describeError(err) {
     if (err.code === "auth") {
       return { text: `${err.message} Retrying will not help until the key is fixed on the server.`, retry: false };
     }
+    if (err.code === "quota") {
+      return { text: `${err.message} Add credit or raise the usage limit in the OpenAI account, then try again.`, retry: false };
+    }
     return { text: err.message, retry: err.code !== "request" };
   }
   if (err instanceof TypeError) {

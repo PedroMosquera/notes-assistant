@@ -17,6 +17,13 @@ test("a rejected key says retrying will not help and offers no Retry", () => {
   assert.match(shown.text, /Retrying will not help/);
 });
 
+test("an account out of credit says what to do and offers no Retry", () => {
+  const shown = describeError(new ServerError("The OpenAI account is out of credit or at its usage limit.", "quota"));
+  assert.equal(shown.retry, false);
+  assert.match(shown.text, /out of credit/);
+  assert.match(shown.text, /Add credit or raise the usage limit in the OpenAI account, then try again\./);
+});
+
 test("a request the server refused offers no Retry and shows the server's reason", () => {
   const shown = describeError(new ServerError("The conversation is too long.", "request"));
   assert.deepEqual(shown, { text: "The conversation is too long.", retry: false });
