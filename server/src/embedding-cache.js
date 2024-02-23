@@ -16,17 +16,21 @@ async function readCache(file) {
 }
 
 // Wraps an embeddings object so text that was embedded before is read from
-// the file instead of being sent to the provider again.
-export function cachedEmbeddings(embeddings, file, model, log = () => {}) {
+// the file instead of being sent to the provider again. New text is sent in
+// batches and the file is written after each one, so a provider that fails
+// part way through a large folder does not cost the batches already paid for.
+export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batchSize = 100 } = {}) {
   return {
     embedQuery: (text) => embeddings.embedQuery(text),
     async embedDocuments(texts) {
       const cache = await readCache(file);
       const missing = [...new Set(texts.filter((t) => !(keyFor(model, t) in cache)))];
       log(`embedded ${missing.length} new chunks, ${new Set(texts).size - missing.length} from the cache`);
-      if (missing.length > 0) {
-        const vectors = await embeddings.embedDocuments(missing);
-        missing.forEach((t, i) => (cache[keyFor(model, t)] = vectors[i]));
+      for (let i = 0; i < missing.length; i += batchSize) {
+        const batch = missing.slice(i, i + batchSize);
+        const vectors = await embeddings.embedDocuments(batch);
+        batch.forEach((t, j) => (cache[keyFor(model, t)] = vectors[j]));
+        await fs.writeFile(file, JSON.stringify(cache));
       }
       // Keep only what this call asked for, so edited or deleted notes do not
       // leave old vectors in the file forever.

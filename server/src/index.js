@@ -27,7 +27,7 @@ const notes = process.env.NOTES_DIR
           openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: SEARCH_TIMEOUT_MS }),
           path.join(cacheDir, "embeddings.json"),
           EMBEDDING_MODEL,
-          console.log
+          { log: console.log }
         )
       );
       console.log(`indexed ${knowledge.noteCount} notes in ${knowledge.chunkCount} chunks`);

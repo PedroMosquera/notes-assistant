@@ -68,9 +68,42 @@ test("drops cached vectors for text that is no longer indexed", async () => {
 test("reports how many chunks were sent to the provider and how many came from the file", async () => {
   await withCacheFile(async (file) => {
     const lines = [];
-    const embeddings = cachedEmbeddings(new WordEmbeddings(), file, "m1", (line) => lines.push(line));
+    const embeddings = cachedEmbeddings(new WordEmbeddings(), file, "m1", { log: (line) => lines.push(line) });
     await embeddings.embedDocuments(["alpha", "beta"]);
     await embeddings.embedDocuments(["alpha", "beta", "gamma", "gamma"]);
     assert.deepEqual(lines, ["embedded 2 new chunks, 0 from the cache", "embedded 1 new chunks, 2 from the cache"]);
+  });
+});
+
+test("keeps the vectors of finished batches when a later batch fails", async () => {
+  await withCacheFile(async (file) => {
+    const failing = new WordEmbeddings();
+    failing.embedDocuments = async function (texts) {
+      if (this.calls.length === 1) throw new Error("provider down");
+      return WordEmbeddings.prototype.embedDocuments.call(this, texts);
+    };
+    const texts = ["one", "two", "three", "four", "five"];
+    await assert.rejects(cachedEmbeddings(failing, file, "m1", { batchSize: 2 }).embedDocuments(texts), /provider down/);
+    const inner = new WordEmbeddings();
+    await cachedEmbeddings(inner, file, "m1", { batchSize: 2 }).embedDocuments(texts);
+    assert.deepEqual(inner.calls, [2, 1]);
+  });
+});
+
+test("sends new text in batches of the given size", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    const texts = Array.from({ length: 5 }, (_, i) => `text ${i}`);
+    const out = await cachedEmbeddings(inner, file, "m1", { batchSize: 2 }).embedDocuments(texts);
+    assert.deepEqual(inner.calls, [2, 2, 1]);
+    assert.deepEqual(out, await Promise.all(texts.map((t) => inner.embedQuery(t))));
+  });
+});
+
+test("sends at most 100 new texts in one request by default", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    await cachedEmbeddings(inner, file, "m1").embedDocuments(Array.from({ length: 150 }, (_, i) => `text ${i}`));
+    assert.deepEqual(inner.calls, [100, 50]);
   });
 });
