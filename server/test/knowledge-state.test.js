@@ -41,3 +41,18 @@ test("readyNotes wraps an already loaded knowledge, or none", () => {
   assert.deepEqual([readyNotes(knowledge).state, readyNotes(knowledge).knowledge], ["ready", knowledge]);
   assert.deepEqual([readyNotes(null).state, readyNotes(null).knowledge], ["off", null]);
 });
+
+test("says in plain words why the notes folder could not be used", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const cases = [
+    [Object.assign(new Error("ENOENT: no such file or directory, scandir '/x'"), { code: "ENOENT" }), /the notes folder does not exist/],
+    [Object.assign(new Error("ENOTDIR: not a directory"), { code: "ENOTDIR" }), /the notes folder is not a folder/],
+    [Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }), /the notes folder cannot be read/],
+    [Object.assign(new Error("The notes folder is too large to index."), { code: "NOTES_TOO_LARGE" }), /too large to index/],
+  ];
+  for (const [err, expected] of cases) {
+    logged.mock.resetCalls();
+    await indexInBackground(() => Promise.reject(err)).settled;
+    assert.match(logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n"), expected, err.code);
+  }
+});
