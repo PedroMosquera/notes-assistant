@@ -1,9 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyboardHint } from "../src/hints.js";
+import { keyAction, keyboardHint } from "../src/hints.js";
 
 test("hints at Enter and Shift+Enter when idle, and at Escape while a reply streams", () => {
   assert.equal(keyboardHint("idle"), "Enter sends. Shift+Enter starts a new line.");
   assert.equal(keyboardHint("error"), "Enter sends. Shift+Enter starts a new line.");
   assert.equal(keyboardHint("loading"), "Escape stops the reply.");
+});
+
+const key = (k, extra = {}) => ({ key: k, shiftKey: false, isComposing: false, ...extra });
+
+test("Enter sends and Shift+Enter is left to the text field for a new line", () => {
+  assert.equal(keyAction(key("Enter"), "idle"), "send");
+  assert.equal(keyAction(key("Enter"), "error"), "send");
+  assert.equal(keyAction(key("Enter", { shiftKey: true }), "idle"), null);
+  assert.equal(keyAction(key("a"), "idle"), null);
+});
+
+test("Enter that confirms an input method composition does not send", () => {
+  assert.equal(keyAction(key("Enter", { isComposing: true }), "idle"), null);
+});
+
+test("Escape stops a streaming reply and does nothing otherwise", () => {
+  assert.equal(keyAction(key("Escape"), "loading"), "stop");
+  assert.equal(keyAction(key("Escape"), "idle"), null);
+});
+
+test("the shown hint names only keys that do something in that state", () => {
+  for (const status of ["idle", "loading", "error"]) {
+    const hint = keyboardHint(status);
+    if (hint.includes("Escape")) assert.equal(keyAction(key("Escape"), status), "stop");
+    if (hint.includes("Enter sends")) assert.equal(keyAction(key("Enter"), status), "send");
+  }
 });

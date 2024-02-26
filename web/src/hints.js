@@ -9,3 +9,11 @@ export function placeholderText(message) {
 
 export const partialNote = (reason) =>
   reason === "stopped" ? "Stopped." : reason ? "The reply was cut off." : null;
+
+// What a key in the message field does: "send", "stop" or null to leave it to
+// the field. An Enter that confirms an input method composition is not a send.
+export function keyAction(event, status) {
+  if (event.key === "Escape") return status === "loading" ? "stop" : null;
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) return "send";
+  return null;
+}

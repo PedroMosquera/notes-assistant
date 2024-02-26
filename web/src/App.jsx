@@ -5,7 +5,7 @@ import { copyText } from "./clipboard.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
-import { keyboardHint, partialNote, placeholderText } from "./hints.js";
+import { keyAction, keyboardHint, partialNote, placeholderText } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readChatEvents } from "./stream.js";
 
@@ -198,8 +198,9 @@ export default function App() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Escape" && status === "loading") controller.current.abort();
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            const action = keyAction({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, status);
+            if (action === "stop") controller.current.abort();
+            if (action === "send") {
               e.preventDefault();
               e.currentTarget.form.requestSubmit();
             }
