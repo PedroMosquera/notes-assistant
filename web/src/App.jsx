@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
-import { copyText } from "./clipboard.js";
+import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
@@ -20,7 +20,7 @@ export default function App() {
   const controller = useRef(null);
   const [notesPoll, setNotesPoll] = useState({ info: null, failures: 0 });
   const notesInfo = notesPoll.info;
-  const [copied, setCopied] = useState({ index: -1, ok: true });
+  const [copied, setCopied] = useState({ key: null, ok: true });
 
   useEffect(() => {
     const delay = nextPollDelay(notesPoll.info, notesPoll.failures);
@@ -122,10 +122,10 @@ export default function App() {
     }
   }
 
-  async function copy(index, text) {
+  async function copy(key, text) {
     const ok = await copyText(text);
-    setCopied({ index, ok });
-    setTimeout(() => setCopied((c) => (c.index === index ? { index: -1, ok: true } : c)), 2000);
+    setCopied({ key, ok });
+    setTimeout(() => setCopied((c) => (c.key === key ? { key: null, ok: true } : c)), 2000);
   }
 
   function submit(e) {
@@ -148,6 +148,14 @@ export default function App() {
         </div>
         {messages.length > 0 && (
           <div className="actions">
+            <button
+              type="button"
+              className="link"
+              disabled={status === "loading"}
+              onClick={() => copy("all", conversationMarkdown(messages, new Date()))}
+            >
+              {copyLabel(copied, "all", "Copy all")}
+            </button>
             <button
               type="button"
               className="link"
@@ -182,7 +190,7 @@ export default function App() {
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
               <button type="button" className="link copy" onClick={() => copy(i, m.content)}>
-                {copied.index === i ? (copied.ok ? "Copied" : "Copy failed") : "Copy"}
+                {copyLabel(copied, i, "Copy")}
               </button>
             )}
           </li>

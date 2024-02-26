@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copyText } from "../src/clipboard.js";
+import { copyLabel, copyText } from "../src/clipboard.js";
 
 function fakeDocument(copied) {
   const calls = [];
@@ -44,4 +44,13 @@ test("removes the textarea even when the copy command fails", async () => {
   const document = fakeDocument(false);
   await copyText("hello", { navigator: {}, document });
   assert.ok(document.calls.includes("remove"));
+});
+
+test("only the button that was used says whether the copy worked", () => {
+  const state = { key: 2, ok: true };
+  assert.equal(copyLabel(state, 2, "Copy"), "Copied");
+  assert.equal(copyLabel(state, 3, "Copy"), "Copy");
+  assert.equal(copyLabel(state, "all", "Copy all"), "Copy all");
+  assert.equal(copyLabel({ key: "all", ok: false }, "all", "Copy all"), "Copy failed");
+  assert.equal(copyLabel({ key: null, ok: true }, 0, "Copy"), "Copy");
 });

@@ -26,3 +26,6 @@ function copyThroughSelection(text, document) {
     field.remove();
   }
 }
+
+// state is { key, ok } for the last copy, with key naming the button used.
+export const copyLabel = (state, key, label) => (state.key === key ? (state.ok ? "Copied" : "Copy failed") : label);
