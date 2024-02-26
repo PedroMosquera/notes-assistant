@@ -14,8 +14,11 @@ const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
+const { setupLines } = await import("./startup.js");
 
 const SEARCH_TIMEOUT_MS = 15_000;
+
+for (const line of setupLines(process.env)) console.log(line);
 
 const notes = process.env.NOTES_DIR
   ? indexInBackground(async () => {
