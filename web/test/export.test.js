@@ -1,0 +1,63 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { conversationMarkdown, downloadMarkdown, exportFileName } from "../src/export.js";
+
+const day = new Date(2024, 1, 26, 21, 30);
+
+test("writes the conversation as markdown with a heading per message", () => {
+  const text = conversationMarkdown(
+    [
+      { role: "user", content: "When do we fly back?" },
+      { role: "assistant", content: "On Tuesday.", sources: ["lisbon-trip.md", "reading.md"] },
+    ],
+    day
+  );
+  assert.equal(
+    text,
+    "# Notes chat, 2024-02-26\n\n## You\n\nWhen do we fly back?\n\n## Assistant\n\nOn Tuesday.\n\nNotes checked: lisbon-trip.md, reading.md\n"
+  );
+});
+
+test("lists every note checked, not the short form shown on screen", () => {
+  const sources = ["a.md", "b.md", "c.md", "d.md", "e.md"];
+  const text = conversationMarkdown([{ role: "assistant", content: "x", sources }], day);
+  assert.match(text, /Notes checked: a\.md, b\.md, c\.md, d\.md, e\.md\n/);
+});
+
+test("says when a reply was stopped or cut off", () => {
+  const text = conversationMarkdown(
+    [
+      { role: "assistant", content: "Half", partial: "stopped" },
+      { role: "assistant", content: "Other half", partial: "error" },
+    ],
+    day
+  );
+  assert.match(text, /Half\n\n_Stopped\._\n/);
+  assert.match(text, /Other half\n\n_The reply was cut off\._\n/);
+});
+
+test("leaves out the empty reply that is still waiting for its first token", () => {
+  const text = conversationMarkdown([{ role: "user", content: "hi" }, { role: "assistant", content: "" }], day);
+  assert.doesNotMatch(text, /Assistant/);
+});
+
+test("names the file after the local day", () => {
+  assert.equal(exportFileName(new Date(2024, 0, 5, 0, 30)), "notes-chat-2024-01-05.md");
+});
+
+test("hands the text to the browser as a markdown file download", async () => {
+  const made = [];
+  const clicked = [];
+  const revoked = [];
+  const env = {
+    Blob,
+    URL: { createObjectURL: (blob) => (made.push(blob), "blob:1"), revokeObjectURL: (url) => revoked.push(url) },
+    document: { createElement: (tag) => ({ tag, click() { clicked.push({ tag, href: this.href, download: this.download }); } }) },
+    setTimeout: (fn) => fn(),
+  };
+  downloadMarkdown("# hi\n", "chat.md", env);
+  assert.deepEqual(clicked, [{ tag: "a", href: "blob:1", download: "chat.md" }]);
+  assert.equal(made[0].type, "text/markdown");
+  assert.equal(await made[0].text(), "# hi\n");
+  assert.deepEqual(revoked, ["blob:1"]);
+});

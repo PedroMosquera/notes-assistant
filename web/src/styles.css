@@ -60,6 +60,16 @@ h1 {
   color: var(--muted);
 }
 
+.actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.link:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
 .link {
   font: inherit;
   padding: 0;

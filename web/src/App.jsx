@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addSource, describeSources } from "./sources.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyText } from "./clipboard.js";
+import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
@@ -146,20 +147,30 @@ export default function App() {
           {describeNotes(notesInfo) && <p className="status">{describeNotes(notesInfo)}</p>}
         </div>
         {messages.length > 0 && (
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              conversation.current += 1;
-              controller.current?.abort();
-              clearConversation(browserStorage());
-              setMessages([]);
-              setError(null);
-              setStatus("idle");
-            }}
-          >
-            New conversation
-          </button>
+          <div className="actions">
+            <button
+              type="button"
+              className="link"
+              disabled={status === "loading"}
+              onClick={() => downloadMarkdown(conversationMarkdown(messages, new Date()), exportFileName(new Date()))}
+            >
+              Export
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                conversation.current += 1;
+                controller.current?.abort();
+                clearConversation(browserStorage());
+                setMessages([]);
+                setError(null);
+                setStatus("idle");
+              }}
+            >
+              New conversation
+            </button>
+          </div>
         )}
       </header>
       {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
