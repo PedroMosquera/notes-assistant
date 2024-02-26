@@ -144,7 +144,9 @@ export default function App() {
       <header className="bar">
         <div>
           <h1>Notes chat</h1>
-          {describeNotes(notesInfo) && <p className="status">{describeNotes(notesInfo)}</p>}
+          <p className="status" role="status">
+            {describeNotes(notesInfo)}
+          </p>
         </div>
         {messages.length > 0 && (
           <div className="actions">
@@ -182,6 +184,11 @@ export default function App() {
         )}
       </header>
       {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
+      {/* The log is busy while a reply streams, so screen readers hold it back;
+          this says what the reply is waiting for meanwhile. */}
+      <p className="visually-hidden" role="status">
+        {status === "loading" ? placeholderText(messages[messages.length - 1]) : ""}
+      </p>
       <ol className="thread" role="log" aria-live="polite" aria-busy={status === "loading"} aria-label="Conversation">
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? ` partial-${m.partial}` : ""}`}>
