@@ -42,5 +42,5 @@ export async function loadNotes(dir, { maxNotes = MAX_NOTES, maxChars = MAX_TOTA
     }
   }
   await walk(dir);
-  return notes.sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : 0));
+  return notes.sort((a, b) => (a.source < b.source ? -1 : 1));
 }

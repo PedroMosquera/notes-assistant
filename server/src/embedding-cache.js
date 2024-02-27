@@ -14,7 +14,7 @@ async function readCache(file) {
   try {
     const saved = JSON.parse(await fs.readFile(file, "utf8"));
     const vectors = saved?.version === VERSION ? saved.vectors : null;
-    return vectors && typeof vectors === "object" && !Array.isArray(vectors) ? vectors : {};
+    return vectors && typeof vectors === "object" ? vectors : {};
   } catch (err) {
     if (err.code === "ENOENT" || err instanceof SyntaxError) return {};
     throw err;

@@ -50,3 +50,24 @@ test("embeds notes and questions with text-embedding-3-small", async () => {
   );
   assert.deepEqual(models, ["text-embedding-3-small", "text-embedding-3-small"]);
 });
+
+test("notes are embedded again after a failed request, since indexing can wait", { timeout: 10_000 }, async () => {
+  let requests = 0;
+  await withFakeOpenAI(
+    (body, res) => {
+      requests += 1;
+      if (requests === 1) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: { message: "down" } }));
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      const data = body.input.map((_, index) => ({ object: "embedding", index, embedding: [1, 0] }));
+      res.end(JSON.stringify({ object: "list", data, model: body.model, usage: { prompt_tokens: 1, total_tokens: 1 } }));
+    },
+    async (configuration) => {
+      const embeddings = openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: 1000, configuration });
+      assert.deepEqual(await embeddings.embedDocuments(["a note"]), [[1, 0]]);
+    }
+  );
+  assert.equal(requests, 2);
+});

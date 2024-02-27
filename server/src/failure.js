@@ -23,7 +23,7 @@ function codeFor(err) {
   const code = err?.code ?? err?.cause?.code;
   // langchain replaces the provider's insufficient_quota error with one of its
   // own that keeps only the name, so the 429 status is gone.
-  if (err?.name === "InsufficientQuotaError" || code === "insufficient_quota") return "quota";
+  if (err?.name === "InsufficientQuotaError") return "quota";
   if (status === 401 || status === 403) return "auth";
   if (status === 429) return "rate_limit";
   if (status >= 500 || NETWORK_CODES.has(code)) return "unavailable";

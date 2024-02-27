@@ -60,3 +60,12 @@ test("listens on the loopback address only, so the network cannot reach the key"
     server.close();
   }
 });
+
+test("reports a port that is already taken instead of failing later", async () => {
+  const first = await listenLocal(createHttpServer(app), 0);
+  try {
+    await assert.rejects(listenLocal(createHttpServer(app), first.address().port), { code: "EADDRINUSE" });
+  } finally {
+    first.close();
+  }
+});
