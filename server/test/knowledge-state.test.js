@@ -48,7 +48,7 @@ test("says in plain words why the notes folder could not be used", async (t) => 
     [Object.assign(new Error("ENOENT: no such file or directory, scandir '/x'"), { code: "ENOENT" }), /the notes folder does not exist/],
     [Object.assign(new Error("ENOTDIR: not a directory"), { code: "ENOTDIR" }), /the notes folder is not a folder/],
     [Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }), /the notes folder cannot be read/],
-    [Object.assign(new Error("The notes folder is too large to index."), { code: "NOTES_TOO_LARGE" }), /too large to index/],
+    [Object.assign(new Error("The notes folder has more than 3 notes."), { code: "NOTES_TOO_LARGE" }), /more than 3 notes/],
   ];
   for (const [err, expected] of cases) {
     logged.mock.resetCalls();

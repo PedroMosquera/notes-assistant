@@ -79,8 +79,8 @@ test("skips notes that are empty or only whitespace", async () => {
 
 test("refuses a folder with more notes or more text than the limits, before anything is embedded", async () => {
   await withDir({ "a.md": "one", "b.md": "two", "c.md": "three" }, async (dir) => {
-    await assert.rejects(loadNotes(dir, { maxNotes: 2 }), { code: "NOTES_TOO_LARGE" });
-    await assert.rejects(loadNotes(dir, { maxChars: 10 }), { code: "NOTES_TOO_LARGE" });
+    await assert.rejects(loadNotes(dir, { maxNotes: 2 }), { code: "NOTES_TOO_LARGE", message: /more than 2 notes or 2000000 characters/ });
+    await assert.rejects(loadNotes(dir, { maxChars: 10 }), { code: "NOTES_TOO_LARGE", message: /more than 1000 notes or 10 characters/ });
     assert.equal((await loadNotes(dir, { maxNotes: 3, maxChars: 11 })).length, 3);
   });
 });

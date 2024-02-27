@@ -34,7 +34,8 @@ export async function loadNotes(dir, { maxNotes = MAX_NOTES, maxChars = MAX_TOTA
         if (!text.trim()) continue;
         chars += text.length;
         if (notes.length >= maxNotes || chars > maxChars) {
-          throw Object.assign(new Error("The notes folder is too large to index."), { code: "NOTES_TOO_LARGE" });
+          const limits = `more than ${maxNotes} notes or ${maxChars} characters`;
+          throw Object.assign(new Error(`The notes folder is too large to index: ${limits}.`), { code: "NOTES_TOO_LARGE" });
         }
         notes.push({ source, text });
       }
