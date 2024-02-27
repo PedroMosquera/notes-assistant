@@ -61,3 +61,7 @@ test("hands the text to the browser as a markdown file download", async () => {
   assert.equal(await made[0].text(), "# hi\n");
   assert.deepEqual(revoked, ["blob:1"]);
 });
+
+test("a reply with an empty list of notes gets no notes line", () => {
+  assert.doesNotMatch(conversationMarkdown([{ role: "assistant", content: "x", sources: [] }], day), /Notes checked/);
+});
