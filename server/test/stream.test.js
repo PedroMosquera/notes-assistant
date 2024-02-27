@@ -113,7 +113,7 @@ test("puts the retrieved notes in the system message, not in a user message", as
   assert.deepEqual(sent[1], ["user", "when do we fly?"]);
 });
 
-test("requests the pinned gpt-3.5-turbo-0125 snapshot with streaming on", async () => {
+test("requests the pinned gpt-3.5-turbo-0125 snapshot with streaming on and a capped reply length", async () => {
   let body;
   await withFakeOpenAI(
     (b, res) => {
@@ -127,6 +127,8 @@ test("requests the pinned gpt-3.5-turbo-0125 snapshot with streaming on", async 
   );
   assert.equal(body.model, "gpt-3.5-turbo-0125");
   assert.equal(body.stream, true);
+  assert.equal(body.max_tokens, 512);
+  assert.equal(body.temperature, 0.2);
 });
 
 const lisbon = [{ source: "lisbon-trip.md", text: "Flights: out on Friday" }];
@@ -316,7 +318,7 @@ test("keeps text written before a tool call apart from the answer that follows i
   await withFakeOpenAI(
     (body, res) => {
       if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { text: ["Let me ", "check."] });
-      sse(res, ["Final."]);
+      sse(res, ["Fi", "nal."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
