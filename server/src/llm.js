@@ -42,7 +42,7 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
     abort();
   }, timeout);
   try {
-    await runConversation(messages, onToken, { ...options, timeout, signal: controller.signal });
+    await runConversation(messages, onToken, { ...options, signal: controller.signal });
   } catch (err) {
     if (timedOut) throw Object.assign(new Error("The model took too long to answer."), { code: "ETIMEDOUT" });
     throw err;
@@ -54,13 +54,12 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
 
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-async function runConversation(messages, onToken, { notes, readNote, onRead, configuration, signal, timeout }) {
+async function runConversation(messages, onToken, { notes, readNote, onRead, configuration, signal }) {
   const chat = new ChatOpenAI({
     modelName: "gpt-3.5-turbo-0125",
     temperature: 0.2,
     maxTokens: 512,
     maxRetries: 0,
-    timeout,
     configuration,
   });
   const offerTool = Boolean(readNote && notes?.length);
