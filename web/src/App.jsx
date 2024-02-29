@@ -176,6 +176,9 @@ export default function App() {
                 setMessages([]);
                 setError(null);
                 setStatus("idle");
+                // The button goes away with the conversation, which would
+                // leave the focus nowhere.
+                input.current?.focus();
               }}
             >
               New conversation
