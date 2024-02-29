@@ -59,6 +59,16 @@ export default function App() {
     if (status === "idle" && messages.length > 0) saveConversation(browserStorage(), messages);
   }, [messages, status]);
 
+  // Escape stops a reply wherever the focus is, also on the Stop button or a link.
+  useEffect(() => {
+    if (status !== "loading") return;
+    const onKey = (e) => {
+      if (keyAction({ key: e.key, shiftKey: e.shiftKey, isComposing: e.isComposing }, status) === "stop") controller.current?.abort();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [status]);
+
   useEffect(() => {
     if (status !== "loading") input.current?.focus();
   }, [status]);
@@ -227,9 +237,7 @@ export default function App() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            const action = keyAction({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, status);
-            if (action === "stop") controller.current.abort();
-            if (action === "send") {
+            if (keyAction({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, status) === "send") {
               e.preventDefault();
               e.currentTarget.form.requestSubmit();
             }
