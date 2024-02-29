@@ -63,7 +63,10 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         console.error("notes search failed:", err.name, err.status ?? "");
       }
     }
-    if (abort.signal.aborted) return;
+    const counts = { reads: 0, tokens: 0 };
+    const logChat = (outcome) =>
+      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} outcome=${outcome}`);
+    if (abort.signal.aborted) return logChat("aborted");
     res.set({
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
@@ -73,7 +76,6 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     const send = (event, data) => {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
-    const counts = { reads: 0, tokens: 0 };
     let outcome = "ok";
     try {
       if (notes.length > 0) {
@@ -94,7 +96,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
       outcome = abort.signal.aborted ? "aborted" : failure.code;
       send("error", failure);
     } finally {
-      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} outcome=${outcome}`);
+      logChat(outcome);
       res.end();
     }
   });

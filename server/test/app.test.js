@@ -541,7 +541,7 @@ test("answers only requests addressed to localhost, so a rebound domain cannot s
   }
 });
 
-test("makes no model call for a browser that left while the notes were searched", { timeout: 5000 }, async () => {
+test("makes no model call for a browser that left while the notes were searched, and logs it as aborted", { timeout: 5000 }, async () => {
   let streamed = 0;
   let searchDone;
   const searching = new Promise((r) => (searchDone = r));
@@ -553,7 +553,8 @@ test("makes no model call for a browser that left while the notes were searched"
       return [{ source: "a.md", text: "alpha" }];
     },
   };
-  const server = createApp({ stream: async () => void (streamed += 1), knowledge }).listen(0);
+  const lines = [];
+  const server = createApp({ stream: async () => void (streamed += 1), knowledge, log: (line) => lines.push(line) }).listen(0);
   const controller = new AbortController();
   try {
     fetch(`http://localhost:${server.address().port}/api/chat`, {
@@ -567,6 +568,7 @@ test("makes no model call for a browser that left while the notes were searched"
     await searching;
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(streamed, 0);
+    assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=0 outcome=aborted"), lines.join("|"));
   } finally {
     server.closeAllConnections();
     server.close();
