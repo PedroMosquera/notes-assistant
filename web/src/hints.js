@@ -7,8 +7,13 @@ export function placeholderText(message) {
   return message.reading ? `Reading ${message.reading}` : "Waiting for the model";
 }
 
-export const partialNote = (reason) =>
-  reason === "stopped" ? "Stopped." : reason ? "The reply was cut off." : null;
+// What a reply that did not end where the model meant it to says about it.
+export function replyNote(message) {
+  if (message.partial === "stopped") return "Stopped.";
+  if (message.partial) return "The reply was cut off.";
+  if (message.cut === "length") return "The reply reached its length limit. Ask for the rest to continue.";
+  return null;
+}
 
 // What a key in the message field does: "send", "stop" or null to leave it to
 // the field. An Enter that confirms an input method composition is not a send.

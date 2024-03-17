@@ -6,7 +6,7 @@ import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
-import { keyAction, keyboardHint, partialNote, placeholderText } from "./hints.js";
+import { keyAction, keyboardHint, placeholderText, replyNote } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readChatEvents } from "./stream.js";
 
@@ -107,6 +107,11 @@ export default function App() {
               { ...last, reading: data.source, sources: addSource(last.sources, data.source) },
             ];
           });
+        } else if (event === "done" && data.cut) {
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            return [...prev.slice(0, -1), { ...last, cut: data.cut }];
+          });
         } else if (event === "error") {
           throw new ServerError(data.error, data.code);
         }
@@ -206,7 +211,7 @@ export default function App() {
         {messages.map((m, i) => (
           <li key={i} className={`message ${m.role}${m.partial ? ` partial-${m.partial}` : ""}`}>
             {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
-            {m.partial && <span className="sources">{partialNote(m.partial)}</span>}
+            {replyNote(m) && <span className="sources">{replyNote(m)}</span>}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
               <button type="button" className="link copy" onClick={() => copy(i, m.content)}>

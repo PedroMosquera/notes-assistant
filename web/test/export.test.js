@@ -65,3 +65,7 @@ test("hands the text to the browser as a markdown file download", async () => {
 test("a reply with an empty list of notes gets no notes line", () => {
   assert.doesNotMatch(conversationMarkdown([{ role: "assistant", content: "x", sources: [] }], day), /Notes checked/);
 });
+
+test("says when a reply reached its length limit", () => {
+  assert.match(conversationMarkdown([{ role: "assistant", content: "Long", cut: "length" }], day), /Long\n\n_The reply reached its length limit\./);
+});

@@ -11,10 +11,14 @@ test("a reply that has text needs no placeholder", () => {
   assert.equal(placeholderText({ role: "assistant", content: "Hi", reading: "a.md" }), null);
 });
 
-import { partialNote } from "../src/hints.js";
+import { replyNote } from "../src/hints.js";
 
 test("a reply that stopped early says why", () => {
-  assert.equal(partialNote("stopped"), "Stopped.");
-  assert.equal(partialNote("error"), "The reply was cut off.");
-  assert.equal(partialNote(undefined), null);
+  assert.equal(replyNote({ partial: "stopped" }), "Stopped.");
+  assert.equal(replyNote({ partial: "error" }), "The reply was cut off.");
+  assert.equal(replyNote({}), null);
+});
+
+test("a reply that reached the length limit says so", () => {
+  assert.equal(replyNote({ cut: "length" }), "The reply reached its length limit. Ask for the rest to continue.");
 });
