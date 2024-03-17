@@ -7,9 +7,10 @@ const MAX_RAW_CHARS = 100_000;
 function cleanMessage(m) {
   if (!m || (m.role !== "user" && m.role !== "assistant")) return null;
   if (typeof m.content !== "string" || !m.content.trim()) return null;
-  if (m.sources === undefined) return { role: m.role, content: m.content };
-  if (!Array.isArray(m.sources) || !m.sources.every((s) => typeof s === "string")) return null;
-  return { role: m.role, content: m.content, sources: m.sources };
+  if (m.cut !== undefined && m.cut !== "length") return null;
+  const hasSources = m.sources !== undefined;
+  if (hasSources && (!Array.isArray(m.sources) || !m.sources.every((s) => typeof s === "string"))) return null;
+  return { role: m.role, content: m.content, ...(hasSources && { sources: m.sources }), ...(m.cut && { cut: m.cut }) };
 }
 
 // Missing or blocked storage throws inside the try and reads as no conversation.

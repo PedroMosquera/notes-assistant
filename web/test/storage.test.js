@@ -167,3 +167,14 @@ test("a cut-off reply is not saved as if it were complete", () => {
   saveConversation(storage, [user("hi"), { ...assistant("The answer starts"), partial: true }]);
   assert.deepEqual(loadConversation(storage), [user("hi")]);
 });
+
+test("a reply cut at the length limit keeps its note after a reload", () => {
+  const storage = fakeStorage();
+  const messages = [user("long?"), { role: "assistant", content: "Very long", cut: "length" }];
+  saveConversation(storage, messages);
+  assert.deepEqual(loadConversation(storage), messages);
+});
+
+test("a saved cut field with another value drops the conversation like any other bad shape", () => {
+  assert.deepEqual(loadConversation(fakeStorage(stored([user("a"), { role: "assistant", content: "b", cut: "<b>" }]))), []);
+});
