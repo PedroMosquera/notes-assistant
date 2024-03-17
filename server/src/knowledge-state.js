@@ -9,12 +9,14 @@ const REASONS = {
 // Indexing calls the embeddings API, which can take a while, so the server
 // starts listening first and the notes become available when the load ends.
 // state is "indexing", "ready" or "failed" ("off" when no notes folder is set).
-export function indexInBackground(load) {
+export function indexInBackground(load, { now = Date.now, log = console.log } = {}) {
   const notes = { state: "indexing", knowledge: null };
+  const started = now();
   notes.settled = (async () => load())().then(
     (knowledge) => {
       notes.knowledge = knowledge;
       notes.state = "ready";
+      log(`notes ready after ${((now() - started) / 1000).toFixed(1)} s`);
     },
     (err) => {
       notes.state = "failed";

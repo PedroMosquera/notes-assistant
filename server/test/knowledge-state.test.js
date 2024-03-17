@@ -56,3 +56,10 @@ test("says in plain words why the notes folder could not be used", async (t) => 
     assert.match(logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n"), expected, err.code);
   }
 });
+
+test("logs how long indexing took once the notes are ready", async () => {
+  const lines = [];
+  const times = [1000, 3500];
+  await indexInBackground(async () => ({ noteCount: 1 }), { now: () => times.shift(), log: (line) => lines.push(line) }).settled;
+  assert.deepEqual(lines, ["notes ready after 2.5 s"]);
+});
