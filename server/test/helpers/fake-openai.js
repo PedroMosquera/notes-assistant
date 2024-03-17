@@ -33,13 +33,14 @@ const chunk = (delta, finish_reason = null) =>
 
 const startStream = (res) => res.writeHead(200, { "Content-Type": "text/event-stream" });
 
-// Streams the tokens, then finishes with "stop". The caller ends the response.
-// With stall the finish chunk is left out, like a provider that hangs mid-reply.
-export const sse = (res, deltas, { stall = false } = {}) => {
+// Streams the tokens, then finishes with "stop" or the given finish reason.
+// The caller ends the response. With stall the finish chunk is left out, like
+// a provider that hangs mid-reply.
+export const sse = (res, deltas, { stall = false, finish = "stop" } = {}) => {
   startStream(res);
   res.write(chunk({ role: "assistant", content: "" }));
   for (const d of deltas) res.write(chunk({ content: d }));
-  if (!stall) res.write(chunk({}, "stop"));
+  if (!stall) res.write(chunk({}, finish));
 };
 
 // Streams tool calls the way the API does: for each call its id and name

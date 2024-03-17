@@ -83,13 +83,13 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         // or one note would show up as two.
         send("sources", { sources: [...new Set(notes.map((n) => escapeAttribute(n.source)))] });
       }
-      await stream(messages, (token) => (counts.tokens += 1, send("token", { token })), {
+      const result = await stream(messages, (token) => (counts.tokens += 1, send("token", { token })), {
         notes,
         readNote: knowledge?.readNote,
         onRead: (source) => (counts.reads += 1, send("reading", { source })),
         signal: abort.signal,
       });
-      send("done", {});
+      send("done", result?.cut ? { cut: "length" } : {});
     } catch (err) {
       console.error("model call failed:", err.name, err.status ?? "");
       const failure = describeFailure(err);

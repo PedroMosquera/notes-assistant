@@ -659,3 +659,16 @@ test("names a note in the sources event as the model and the reading event see i
     async () => [{ source: 'a"b<.md', text: "alpha" }]
   );
 });
+
+test("ends with done that says when the reply was cut at the length limit", async () => {
+  await withServer(
+    async (_messages, onToken) => {
+      await onToken("Long");
+      return { cut: true };
+    },
+    async (post) => {
+      const res = await post({ messages: [user("hi")] });
+      assert.deepEqual(res.events.at(-1), { event: "done", data: { cut: "length" } });
+    }
+  );
+});

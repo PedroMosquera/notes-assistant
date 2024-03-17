@@ -344,6 +344,22 @@ test("fails for lack of text when only the words before a tool call came, not th
   );
 });
 
+test("reports a reply that stopped at the length limit", async () => {
+  const results = [];
+  for (const finish of ["length", "stop"]) {
+    await withFakeOpenAI(
+      (_body, res) => {
+        sse(res, ["Long ", "answer"], { finish });
+        res.end("data: [DONE]\n\n");
+      },
+      async (configuration) => {
+        results.push(await streamModel([{ role: "user", content: "hi" }], () => {}, { configuration }));
+      }
+    );
+  }
+  assert.deepEqual(results, [{ cut: true }, { cut: false }]);
+});
+
 test("does not offer read_note when there is no way to read a note", async () => {
   let body;
   await withFakeOpenAI(

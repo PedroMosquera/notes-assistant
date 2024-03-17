@@ -31,6 +31,8 @@ function toChatMessages(messages, notes, tools) {
   ];
 }
 
+// Streams the answer through onToken and resolves to { cut }, true when the
+// answer stopped at the maxTokens limit rather than where the model ended it.
 export async function streamModel(messages, onToken, { signal: caller, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -42,7 +44,7 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
     abort();
   }, timeout);
   try {
-    await runConversation(messages, onToken, { ...options, signal: controller.signal });
+    return await runConversation(messages, onToken, { ...options, signal: controller.signal });
   } catch (err) {
     if (timedOut) throw Object.assign(new Error("The model took too long to answer."), { code: "ETIMEDOUT" });
     throw err;
@@ -92,7 +94,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
       // An empty answer, or only words before a tool call, would otherwise
       // end with done and nothing that answers the question.
       if (tokens === 0) throw new Error("The model returned no text.");
-      return;
+      return { cut: reply.response_metadata?.finish_reason === "length" };
     }
     wroteBefore ||= tokens > 0;
     roundsLeft -= 1;
