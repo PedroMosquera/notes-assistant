@@ -4,8 +4,15 @@ import { EventEmitter } from "node:events";
 import http from "node:http";
 import { shutdownOnSignal } from "../src/shutdown.js";
 
+// server.arrived resolves once a request reaches the handler, so a test sends
+// its signal while that request is really in flight and not still connecting.
 async function listen(handler) {
-  const server = http.createServer(handler);
+  let arrived;
+  const server = http.createServer((req, res) => {
+    arrived();
+    handler(req, res);
+  });
+  server.arrived = new Promise((r) => (arrived = r));
   await new Promise((r) => server.listen(0, r));
   return server;
 }
@@ -28,7 +35,7 @@ test("exits cleanly once the request in flight has finished", { timeout: 5000 },
   const { codes, done, exit } = exits();
   shutdownOnSignal(server, { proc, exit, graceMs: 3000, log: () => {} });
   const request = fetch(`http://localhost:${server.address().port}/`).then((r) => r.text());
-  await new Promise((r) => setTimeout(r, 100));
+  await server.arrived;
   proc.emit("SIGTERM");
   await new Promise((r) => setTimeout(r, 100));
   assert.deepEqual(codes, [], "waits for the reply in flight");
@@ -58,7 +65,7 @@ test("gives up on a request that never ends after the grace period and exits wit
   const { codes, done, exit } = exits();
   shutdownOnSignal(server, { proc, exit, graceMs: 200, log: () => {} });
   fetch(`http://localhost:${server.address().port}/`).then((r) => r.text()).catch(() => {});
-  await new Promise((r) => setTimeout(r, 100));
+  await server.arrived;
   proc.emit("SIGTERM");
   await done;
   assert.deepEqual(codes, [1]);
@@ -73,7 +80,7 @@ test("a second signal exits at once", async () => {
   const { codes, exit } = exits();
   shutdownOnSignal(server, { proc, exit, graceMs: 60_000, log: () => {} });
   fetch(`http://localhost:${server.address().port}/`).then((r) => r.text()).catch(() => {});
-  await new Promise((r) => setTimeout(r, 100));
+  await server.arrived;
   proc.emit("SIGINT");
   proc.emit("SIGINT");
   assert.deepEqual(codes, [1]);
@@ -91,7 +98,7 @@ test("closes the open connections before exiting, since nothing runs after exit"
   const proc = new EventEmitter();
   shutdownOnSignal(server, { proc, exit: () => order.push("exit"), graceMs: 60_000, log: () => {} });
   fetch(`http://localhost:${server.address().port}/`).then((r) => r.text()).catch(() => {});
-  await new Promise((r) => setTimeout(r, 100));
+  await server.arrived;
   proc.emit("SIGINT");
   proc.emit("SIGINT");
   assert.deepEqual(order, ["close", "exit"]);
