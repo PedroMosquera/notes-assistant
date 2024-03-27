@@ -14,7 +14,7 @@ const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
-const { setupLines } = await import("./startup.js");
+const { listenFailure, setupLines } = await import("./startup.js");
 
 const SEARCH_TIMEOUT_MS = 15_000;
 
@@ -39,6 +39,12 @@ const notes = process.env.NOTES_DIR
   : readyNotes(null);
 
 const port = process.env.PORT || 3001;
-const server = await listenLocal(createHttpServer(createApp({ stream: streamModel, notes, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS })), port);
+const app = createApp({ stream: streamModel, notes, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS });
+const server = await listenLocal(createHttpServer(app), port).catch((err) => {
+  const reason = listenFailure(err, port);
+  if (!reason) throw err;
+  console.error(reason);
+  process.exit(1);
+});
 console.log(`server listening on http://127.0.0.1:${port}`);
 shutdownOnSignal(server);
