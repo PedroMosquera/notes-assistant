@@ -22,3 +22,12 @@ export function keyAction(event, status) {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) return "send";
   return null;
 }
+
+// Text for the hidden status region. The thread is busy while a reply streams,
+// so screen readers hold it back, and a button whose label changes to Copied
+// is not read out either.
+export function liveStatus({ status, last, copied }) {
+  if (status === "loading") return (last && placeholderText(last)) ?? "";
+  if (copied.key !== null) return copied.ok ? "Copied" : "Copy failed";
+  return "";
+}

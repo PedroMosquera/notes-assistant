@@ -6,7 +6,7 @@ import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
-import { keyAction, keyboardHint, placeholderText, replyNote } from "./hints.js";
+import { keyAction, keyboardHint, liveStatus, placeholderText, replyNote } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readChatEvents } from "./stream.js";
 
@@ -202,10 +202,8 @@ export default function App() {
         )}
       </header>
       {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
-      {/* The log is busy while a reply streams, so screen readers hold it back;
-          this says what the reply is waiting for meanwhile. */}
       <p className="visually-hidden" role="status">
-        {status === "loading" ? placeholderText(messages[messages.length - 1]) : ""}
+        {liveStatus({ status, last: messages[messages.length - 1], copied })}
       </p>
       <ol className="thread" role="log" aria-live="polite" aria-busy={status === "loading"} aria-label="Conversation">
         {messages.map((m, i) => (
