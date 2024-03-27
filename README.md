@@ -13,7 +13,7 @@ npm install
 cp .env.example .env
 ```
 
-Put your OpenAI API key in `.env`. The key stays on the server and is never sent to the browser.
+Put your OpenAI API key in `.env` as `OPENAI_API_KEY`. The key stays on the server and is never sent to the browser. `PORT` (default 3001) sets the server port, and the dev proxy reads it from the same file.
 
 To chat over your notes, set `NOTES_DIR` in `.env` to a folder of markdown files. The folder `sample-notes` has a few to try. Without `NOTES_DIR` the app is a plain chat. Symlinks, hidden files and files over 1 MB are ignored. A folder with more than 1000 notes or 2 million characters is not indexed at all, because every chunk is sent to the embeddings API. The server logs how many chunks were embedded and how many came from the cache. Notes are split at markdown headings, and each excerpt keeps its heading path. The server starts at once and indexes in the background, so you can chat while the header says the notes are indexing. Notes are embedded with `text-embedding-3-small`. Embeddings are cached in `.cache/embeddings.json` by model and content, so restarting does not embed unchanged notes again. Delete the folder to start fresh.
 
@@ -24,7 +24,7 @@ npm run dev:server
 npm run dev:web
 ```
 
-The web app runs on http://localhost:5173 and proxies `/api` to the server at 127.0.0.1:3001. The server listens on 127.0.0.1 only, so other machines on the network cannot reach it. The page follows the system light or dark setting. At startup the server says whether the key and a notes folder are set. It logs one line per request (method, path, status, time) and one per chat (message, note and token counts and the outcome, never any text) and on SIGINT or SIGTERM it lets replies in flight finish for up to 10 seconds before it exits.
+The web app runs on http://localhost:5173 and proxies `/api` to the server at 127.0.0.1 on `PORT`. The server listens on 127.0.0.1 only, so other machines on the network cannot reach it. The page follows the system light or dark setting. At startup the server says whether the key and a notes folder are set. It logs one line per request (method, path, status, time) and one per chat (message, note and token counts and the outcome, never any text) and on SIGINT or SIGTERM it lets replies in flight finish for up to 10 seconds before it exits.
 
 ## Test
 
