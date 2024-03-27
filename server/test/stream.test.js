@@ -346,7 +346,7 @@ test("fails for lack of text when only the words before a tool call came, not th
 
 test("reports a reply that stopped at the length limit", async () => {
   const results = [];
-  for (const finish of ["length", "stop"]) {
+  for (const finish of ["length", "stop", "content_filter"]) {
     await withFakeOpenAI(
       (_body, res) => {
         sse(res, ["Long ", "answer"], { finish });
@@ -357,7 +357,7 @@ test("reports a reply that stopped at the length limit", async () => {
       }
     );
   }
-  assert.deepEqual(results, [{ cut: true }, { cut: false }]);
+  assert.deepEqual(results, [{ cut: true }, { cut: false }, { cut: false }]);
 });
 
 test("does not offer read_note when there is no way to read a note", async () => {
