@@ -56,11 +56,11 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         // it starts.
         let timer;
         const giveUp = new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error("search timed out")), searchTimeoutMs);
+          timer = setTimeout(() => reject(Object.assign(new Error("search timed out"), { code: "ETIMEDOUT" })), searchTimeoutMs);
         });
         notes = await Promise.race([knowledge.search(searchQuery(messages)), giveUp]).finally(() => clearTimeout(timer));
       } catch (err) {
-        console.error("notes search failed:", err.name, err.status ?? "");
+        console.error("notes search failed:", describeFailure(err).code);
       }
     }
     const counts = { reads: 0, tokens: 0 };

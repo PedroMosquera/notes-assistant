@@ -672,3 +672,33 @@ test("ends with done that says when the reply was cut at the length limit", asyn
     }
   );
 });
+
+test("logs why a notes search failed as a failure code, never the provider's text", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const failures = [
+    Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { status: 401 }),
+    Object.assign(new Error("You exceeded your quota sk-secret-123"), { name: "InsufficientQuotaError" }),
+  ];
+  for (const err of failures) {
+    await withServer(reply("ok"), async (post) => void (await post({ messages: [user("hi")] })), async () => {
+      throw err;
+    });
+  }
+  const lines = logged.mock.calls.map((c) => c.arguments.join(" "));
+  assert.deepEqual(lines, ["notes search failed: auth", "notes search failed: quota"]);
+});
+
+test("logs a notes search that took too long as unavailable", { timeout: 5000 }, async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const server = createApp({ stream: reply("ok"), knowledge: { noteCount: 1, search: () => new Promise(() => {}) }, searchTimeoutMs: 50 }).listen(0);
+  try {
+    await (await fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+    })).text();
+  } finally {
+    server.close();
+  }
+  assert.deepEqual(logged.mock.calls.map((c) => c.arguments.join(" ")), ["notes search failed: unavailable"]);
+});
