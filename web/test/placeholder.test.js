@@ -29,4 +29,5 @@ test("tells a screen reader what the reply is waiting for, and whether a copy wo
   assert.equal(liveStatus({ status: "idle", last: { role: "assistant", content: "x" }, copied: { key: 3, ok: true } }), "Copied");
   assert.equal(liveStatus({ status: "idle", last: undefined, copied: { key: "all", ok: false } }), "Copy failed");
   assert.equal(liveStatus({ status: "idle", last: undefined, copied: { key: null, ok: true } }), "");
+  assert.equal(liveStatus({ status: "idle", last: undefined, copied: { key: 0, ok: true } }), "Copied");
 });

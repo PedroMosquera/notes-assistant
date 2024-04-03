@@ -27,7 +27,7 @@ export function keyAction(event, status) {
 // so screen readers hold it back, and a button whose label changes to Copied
 // is not read out either.
 export function liveStatus({ status, last, copied }) {
-  if (status === "loading") return (last && placeholderText(last)) ?? "";
+  if (status === "loading") return placeholderText(last) ?? "";
   if (copied.key !== null) return copied.ok ? "Copied" : "Copy failed";
   return "";
 }
