@@ -138,3 +138,13 @@ test("a write cut off part way, as by a kill, leaves the previous cache readable
     assert.deepEqual(inner.calls, []);
   });
 });
+
+test("writes the file every ten batches and at the end, not after every batch", async (t) => {
+  await withCacheFile(async (file) => {
+    const writes = t.mock.method(fs, "writeFile");
+    const texts = Array.from({ length: 25 }, (_, i) => `text ${i}`);
+    await cachedEmbeddings(new WordEmbeddings(), file, "m1", { batchSize: 1 }).embedDocuments(texts);
+    const sizes = writes.mock.calls.map((c) => Object.keys(JSON.parse(c.arguments[1]).vectors).length);
+    assert.deepEqual(sizes, [10, 20, 25]);
+  });
+});

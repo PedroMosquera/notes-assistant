@@ -36,20 +36,32 @@ async function writeCache(file, vectors) {
 
 // Wraps an embeddings object so text that was embedded before is read from
 // the file instead of being sent to the provider again. New text is sent in
-// batches and the file is written after each one, so a provider that fails
-// part way through a large folder does not cost the batches already paid for.
-export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batchSize = 100 } = {}) {
+// batches. The file is written every writeEvery batches, when a batch fails and
+// at the end, so a failure or a kill costs at most the batches since the last
+// write. Each write is the whole file, which is why it is not done per batch.
+export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batchSize = 100, writeEvery = 10 } = {}) {
   return {
     embedQuery: (text) => embeddings.embedQuery(text),
     async embedDocuments(texts) {
       const cache = await readCache(file);
       const missing = [...new Set(texts.filter((t) => !(keyFor(model, t) in cache)))];
       log(`embedded ${missing.length} new chunks, ${new Set(texts).size - missing.length} from the cache`);
+      let unwritten = 0;
       for (let i = 0; i < missing.length; i += batchSize) {
         const batch = missing.slice(i, i + batchSize);
-        const vectors = await embeddings.embedDocuments(batch);
+        let vectors;
+        try {
+          vectors = await embeddings.embedDocuments(batch);
+        } catch (err) {
+          if (unwritten > 0) await writeCache(file, cache);
+          throw err;
+        }
         batch.forEach((t, j) => (cache[keyFor(model, t)] = vectors[j]));
-        await writeCache(file, cache);
+        unwritten += 1;
+        if (unwritten === writeEvery) {
+          await writeCache(file, cache);
+          unwritten = 0;
+        }
       }
       // Keep only what this call asked for, so edited or deleted notes do not
       // leave old vectors in the file forever.
