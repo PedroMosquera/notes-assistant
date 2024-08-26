@@ -113,7 +113,7 @@ test("puts the retrieved notes in the system message, not in a user message", as
   assert.deepEqual(sent[1], ["user", "when do we fly?"]);
 });
 
-test("requests the pinned gpt-3.5-turbo-0125 snapshot with streaming on and a capped reply length", async () => {
+test("requests the pinned gpt-4o-mini-2024-07-18 snapshot with streaming on and a capped reply length", async () => {
   let body;
   await withFakeOpenAI(
     (b, res) => {
@@ -125,7 +125,7 @@ test("requests the pinned gpt-3.5-turbo-0125 snapshot with streaming on and a ca
       await streamModel([{ role: "user", content: "hi" }], () => {}, { configuration });
     }
   );
-  assert.equal(body.model, "gpt-3.5-turbo-0125");
+  assert.equal(body.model, "gpt-4o-mini-2024-07-18");
   assert.equal(body.stream, true);
   assert.equal(body.max_tokens, 512);
   assert.equal(body.temperature, 0.2);
