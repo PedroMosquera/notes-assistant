@@ -39,34 +39,45 @@ async function writeCache(file, vectors) {
 // batches. The file is written every writeEvery batches, when a batch fails and
 // at the end, so a failure or a kill costs at most the batches since the last
 // write. Each write is the whole file, which is why it is not done per batch.
+// flush writes the batches done so far, for a server that is shutting down.
 export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batchSize = 100, writeEvery = 10 } = {}) {
+  let cache;
+  let unwritten = 0;
+  // flush can run while a batch is being written, and both use one temp file.
+  let writing = Promise.resolve();
+  const save = (vectors) => (writing = writing.catch(() => {}).then(() => writeCache(file, vectors)));
   return {
     embedQuery: (text) => embeddings.embedQuery(text),
+    async flush() {
+      if (unwritten === 0) return;
+      unwritten = 0;
+      await save(cache);
+    },
     async embedDocuments(texts) {
-      const cache = await readCache(file);
+      cache = await readCache(file);
       const missing = [...new Set(texts.filter((t) => !(keyFor(model, t) in cache)))];
       log(`embedded ${missing.length} new chunks, ${new Set(texts).size - missing.length} from the cache`);
-      let unwritten = 0;
+      unwritten = 0;
       for (let i = 0; i < missing.length; i += batchSize) {
         const batch = missing.slice(i, i + batchSize);
         let vectors;
         try {
           vectors = await embeddings.embedDocuments(batch);
         } catch (err) {
-          if (unwritten > 0) await writeCache(file, cache);
+          if (unwritten > 0) await save(cache);
           throw err;
         }
         batch.forEach((t, j) => (cache[keyFor(model, t)] = vectors[j]));
         unwritten += 1;
         if (unwritten === writeEvery) {
-          await writeCache(file, cache);
+          await save(cache);
           unwritten = 0;
         }
       }
       // Keep only what this call asked for, so edited or deleted notes do not
       // leave old vectors in the file forever.
       const kept = Object.fromEntries(texts.map((t) => [keyFor(model, t), cache[keyFor(model, t)]]));
-      await writeCache(file, kept);
+      await save(kept);
       return texts.map((t) => kept[keyFor(model, t)]);
     },
   };

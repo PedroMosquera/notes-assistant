@@ -148,3 +148,24 @@ test("writes the file every ten batches and at the end, not after every batch", 
     assert.deepEqual(sizes, [10, 20, 25]);
   });
 });
+
+test("flush writes the batches embedded so far while a later one is still out", async () => {
+  await withCacheFile(async (file) => {
+    const inner = new WordEmbeddings();
+    let second;
+    const started = new Promise((r) => (second = r));
+    const hanging = Object.create(inner);
+    hanging.embedDocuments = async (texts) => {
+      if (inner.calls.length === 0) return inner.embedDocuments(texts);
+      second();
+      return new Promise(() => {});
+    };
+    const cached = cachedEmbeddings(hanging, file, "m1", { batchSize: 2 });
+    cached.embedDocuments(["one", "two", "three"]);
+    await started;
+    await cached.flush();
+    const again = new WordEmbeddings();
+    await cachedEmbeddings(again, file, "m1").embedDocuments(["one", "two"]);
+    assert.deepEqual(again.calls, []);
+  });
+});
