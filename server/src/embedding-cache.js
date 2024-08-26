@@ -21,7 +21,18 @@ async function readCache(file) {
   }
 }
 
-const writeCache = (file, vectors) => fs.writeFile(file, JSON.stringify({ version: VERSION, vectors }));
+// A kill during a write must leave the old file whole, since a file that does
+// not parse costs a new embedding of every chunk. rename swaps it in one step.
+async function writeCache(file, vectors) {
+  const temp = `${file}.tmp`;
+  try {
+    await fs.writeFile(temp, JSON.stringify({ version: VERSION, vectors }));
+    await fs.rename(temp, file);
+  } catch (err) {
+    await fs.rm(temp, { force: true });
+    throw err;
+  }
+}
 
 // Wraps an embeddings object so text that was embedded before is read from
 // the file instead of being sent to the provider again. New text is sent in

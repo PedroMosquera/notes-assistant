@@ -122,3 +122,19 @@ test("a cache file of another shape or version is embedded again instead of read
     }
   });
 });
+
+test("a write cut off part way, as by a kill, leaves the previous cache readable", async (t) => {
+  await withCacheFile(async (file) => {
+    await cachedEmbeddings(new WordEmbeddings(), file, "m1").embedDocuments(["one", "two"]);
+    const write = fs.writeFile;
+    t.mock.method(fs, "writeFile", async (target, data) => {
+      await write(target, data.slice(0, data.length / 2));
+      throw new Error("killed");
+    });
+    await assert.rejects(cachedEmbeddings(new WordEmbeddings(), file, "m1").embedDocuments(["one", "two", "three"]), /killed/);
+    t.mock.restoreAll();
+    const inner = new WordEmbeddings();
+    await cachedEmbeddings(inner, file, "m1").embedDocuments(["one", "two"]);
+    assert.deepEqual(inner.calls, []);
+  });
+});
