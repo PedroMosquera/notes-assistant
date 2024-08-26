@@ -108,6 +108,28 @@ test("the model reads a whole note: the browser gets sources, reading, tokens an
   assert.match(note.content, /Flights: out on Friday 12 May/);
 });
 
+test("a note whose path has quotes and angle brackets can be read under the name the model sees", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "notes-"));
+  try {
+    await fs.writeFile(path.join(dir, 'trip "<plan>".md'), "# Trip\n\nThe ferry leaves at nine.");
+    const { events, requests } = await ask(dir, "When does the ferry leave on the trip?", (seen, res) => {
+      if (seen.length === 1) {
+        const shown = /source="([^"]+)"/.exec(seen[0].messages[0].content)[1];
+        return sseToolCall(res, "read_note", [JSON.stringify({ source: shown })]);
+      }
+      sse(res, ["At nine."]);
+      res.end("data: [DONE]\n\n");
+    });
+    assert.deepEqual(events.slice(0, 2), [
+      { event: "sources", data: { sources: ["trip __plan__.md"] } },
+      { event: "reading", data: { source: "trip __plan__.md" } },
+    ]);
+    assert.match(requests[1].messages.at(-1).content, /The ferry leaves at nine\./);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("a read_note call for a file outside the notes folder leaks nothing and sends no reading event", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"../package.json"}']);

@@ -643,23 +643,6 @@ test("logs a chat the browser walked away from as aborted, not as a failure", { 
   assert.ok(lines.includes("chat messages=1 notes=0 reads=0 tokens=1 outcome=aborted"), lines.join("|"));
 });
 
-test("names a note in the sources event as the model and the reading event see it", async () => {
-  await withServer(
-    async (_messages, onToken, { onRead }) => {
-      await onRead("a_b_.md");
-      await onToken("ok");
-    },
-    async (post) => {
-      const res = await post({ messages: [user("hi")] });
-      assert.deepEqual(res.events.slice(0, 2), [
-        { event: "sources", data: { sources: ["a_b_.md"] } },
-        { event: "reading", data: { source: "a_b_.md" } },
-      ]);
-    },
-    async () => [{ source: 'a"b<.md', text: "alpha" }]
-  );
-});
-
 test("ends with done that says when the reply was cut at the length limit", async () => {
   await withServer(
     async (_messages, onToken) => {
