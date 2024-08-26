@@ -408,7 +408,9 @@ test("stops the provider request when the caller aborts", { timeout: 5000 }, asy
   await withFakeOpenAI(
     (_body, res) => {
       res.on("close", providerClosed);
-      sse(res, ["first"], { stall: true });
+      // The openai SDK holds back the last event it received until more bytes
+      // arrive, so a stalled stream needs a second token for the first to show.
+      sse(res, ["first", "second"], { stall: true });
     },
     async (configuration) => {
       await assert.rejects(
@@ -482,7 +484,7 @@ test("a call to a tool that does not exist is answered without echoing the inven
 
 test("gives up on a provider that stalls after the first chunk", { timeout: 5000 }, async () => {
   await withFakeOpenAI(
-    (_body, res) => sse(res, ["first"], { stall: true }),
+    (_body, res) => sse(res, ["first", "second"], { stall: true }),
     async (configuration) => {
       const tokens = [];
       await assert.rejects(
