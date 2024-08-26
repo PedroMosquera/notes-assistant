@@ -1,4 +1,4 @@
-import { RecursiveCharacterTextSplitter } from "langchain/text_splitter";
+import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 
 // The markdown separators try to cut at headings before paragraphs, so a
 // heading does not end up alone at the end of the previous chunk.
