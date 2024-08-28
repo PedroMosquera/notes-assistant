@@ -17,12 +17,15 @@ export function conversationMarkdown(messages, date) {
 
 export const exportFileName = (date) => `notes-chat-${localDay(date)}.md`;
 
-// The object URL is released after the click has started the download.
+// A browser may read the blob some time after click() returns, and a URL
+// revoked before that is a failed download, so it is released only later.
+const REVOKE_AFTER_MS = 30_000;
+
 export function downloadMarkdown(text, fileName, env = globalThis) {
   const url = env.URL.createObjectURL(new env.Blob([text], { type: "text/markdown" }));
   const link = env.document.createElement("a");
   link.href = url;
   link.download = fileName;
   link.click();
-  env.setTimeout(() => env.URL.revokeObjectURL(url), 0);
+  env.setTimeout(() => env.URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }

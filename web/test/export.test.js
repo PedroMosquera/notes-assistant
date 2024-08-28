@@ -47,19 +47,22 @@ test("names the file after the local day", () => {
 
 test("hands the text to the browser as a markdown file download", async () => {
   const made = [];
-  const clicked = [];
-  const revoked = [];
+  const steps = [];
+  const timers = [];
   const env = {
     Blob,
-    URL: { createObjectURL: (blob) => (made.push(blob), "blob:1"), revokeObjectURL: (url) => revoked.push(url) },
-    document: { createElement: (tag) => ({ tag, click() { clicked.push({ tag, href: this.href, download: this.download }); } }) },
-    setTimeout: (fn) => fn(),
+    URL: { createObjectURL: (blob) => (made.push(blob), "blob:1"), revokeObjectURL: (url) => steps.push(`revoke ${url}`) },
+    document: { createElement: (tag) => ({ tag, click() { steps.push(`click ${this.href} ${this.download}`); } }) },
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
   };
   downloadMarkdown("# hi\n", "chat.md", env);
-  assert.deepEqual(clicked, [{ tag: "a", href: "blob:1", download: "chat.md" }]);
   assert.equal(made[0].type, "text/markdown");
   assert.equal(await made[0].text(), "# hi\n");
-  assert.deepEqual(revoked, ["blob:1"]);
+  assert.deepEqual(steps, ["click blob:1 chat.md"]);
+  assert.equal(timers.length, 1);
+  assert.ok(timers[0].ms >= 30_000, "some browsers read the blob after the click returns");
+  timers[0].fn();
+  assert.deepEqual(steps, ["click blob:1 chat.md", "revoke blob:1"]);
 });
 
 test("a reply with an empty list of notes gets no notes line", () => {
