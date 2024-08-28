@@ -21,6 +21,10 @@ test("Enter that confirms an input method composition does not send", () => {
   assert.equal(keyAction(key("Enter", { isComposing: true }), "idle"), null);
 });
 
+test("Escape that cancels an input method composition does not stop the reply", () => {
+  assert.equal(keyAction(key("Escape", { isComposing: true }), "loading"), null);
+});
+
 test("Escape stops a streaming reply and does nothing otherwise", () => {
   assert.equal(keyAction(key("Escape"), "loading"), "stop");
   assert.equal(keyAction(key("Escape"), "idle"), null);

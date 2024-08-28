@@ -16,10 +16,12 @@ export function replyNote(message) {
 }
 
 // What a key in the message field does: "send", "stop" or null to leave it to
-// the field. An Enter that confirms an input method composition is not a send.
+// the field. During an input method composition, Enter confirms it and Escape
+// cancels it, so neither is ours.
 export function keyAction(event, status) {
+  if (event.isComposing) return null;
   if (event.key === "Escape") return status === "loading" ? "stop" : null;
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) return "send";
+  if (event.key === "Enter" && !event.shiftKey) return "send";
   return null;
 }
 
