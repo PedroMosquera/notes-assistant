@@ -543,18 +543,28 @@ test("answers only requests addressed to localhost, so a rebound domain cannot s
 
 test("makes no model call for a browser that left while the notes were searched, and logs it as aborted", { timeout: 5000 }, async () => {
   let streamed = 0;
-  let searchDone;
-  const searching = new Promise((r) => (searchDone = r));
+  let entered;
+  const searching = new Promise((r) => (entered = r));
+  let socketClosed;
+  const closed = new Promise((r) => (socketClosed = r));
+  // The search ends only once the server has seen the browser go.
   const knowledge = {
     noteCount: 1,
     search: async () => {
-      await new Promise((r) => setTimeout(r, 200));
-      searchDone();
+      entered();
+      await closed;
       return [{ source: "a.md", text: "alpha" }];
     },
   };
+  let logged;
+  const chatLogged = new Promise((r) => (logged = r));
   const lines = [];
-  const server = createApp({ stream: async () => void (streamed += 1), knowledge, log: (line) => lines.push(line) }).listen(0);
+  const log = (line) => {
+    lines.push(line);
+    if (line.startsWith("chat ")) logged();
+  };
+  const server = createApp({ stream: async () => void (streamed += 1), knowledge, log }).listen(0);
+  server.on("connection", (socket) => socket.on("close", socketClosed));
   const controller = new AbortController();
   try {
     fetch(`http://localhost:${server.address().port}/api/chat`, {
@@ -563,10 +573,9 @@ test("makes no model call for a browser that left while the notes were searched,
       body: JSON.stringify({ messages: [user("hi")] }),
       signal: controller.signal,
     }).catch(() => {});
-    await new Promise((r) => setTimeout(r, 50));
-    controller.abort();
     await searching;
-    await new Promise((r) => setTimeout(r, 100));
+    controller.abort();
+    await chatLogged;
     assert.equal(streamed, 0);
     assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=0 outcome=aborted"), lines.join("|"));
   } finally {
