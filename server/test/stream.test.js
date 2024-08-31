@@ -326,6 +326,7 @@ test("keeps text written before a tool call apart from the answer that follows i
     }
   );
   assert.equal(tokens.join(""), "Let me check.\n\nFinal.");
+  assert.equal(tokens.length, 4, "the separator is not a token of its own, so the chat log counts only the model's");
 });
 
 test("fails for lack of text when only the words before a tool call came, not the answer", async () => {

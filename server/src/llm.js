@@ -83,9 +83,9 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
     for await (const chunk of stream) {
       if (chunk.content) {
         // Text the model wrote before a tool call is already on screen.
-        if (tokens === 0 && wroteBefore) await onToken("\n\n");
+        const separator = tokens === 0 && wroteBefore ? "\n\n" : "";
         tokens += 1;
-        await onToken(chunk.content);
+        await onToken(separator + chunk.content);
       }
       reply = reply ? reply.concat(chunk) : chunk;
     }
