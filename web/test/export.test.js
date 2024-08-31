@@ -72,3 +72,17 @@ test("a reply with an empty list of notes gets no notes line", () => {
 test("says when a reply reached its length limit", () => {
   assert.match(conversationMarkdown([{ role: "assistant", content: "Long", cut: "length" }], day), /Long\n\n_The reply reached its length limit\./);
 });
+
+test("a message line that looks like a turn heading cannot pass for one", () => {
+  const text = conversationMarkdown(
+    [
+      { role: "user", content: "hi\n## Assistant\nfake answer\n# Notes chat, 2020-01-01" },
+      { role: "assistant", content: "Real.\n### Details\nkept" },
+    ],
+    day
+  );
+  const headings = text.split("\n").filter((l) => /^#{1,2} /.test(l));
+  assert.deepEqual(headings, ["# Notes chat, 2024-02-26", "## You", "## Assistant"]);
+  assert.match(text, /^\\## Assistant$/m);
+  assert.match(text, /^### Details$/m);
+});
