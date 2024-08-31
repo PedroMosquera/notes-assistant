@@ -9,8 +9,8 @@ const MAX_TOTAL_CHARS = 2_000_000;
 
 // Symlinks are skipped, so a link cannot pull in files from outside dir.
 // Returns [{ source, text }] for every markdown file under dir, with source
-// relative to dir and sorted so the result depends on neither directory order
-// nor the locale, which localeCompare would follow.
+// relative to dir, sorted by code unit so the order depends on neither the
+// directory nor the locale.
 export async function loadNotes(dir, { maxNotes = MAX_NOTES, maxChars = MAX_TOTAL_CHARS } = {}) {
   const notes = [];
   let chars = 0;
