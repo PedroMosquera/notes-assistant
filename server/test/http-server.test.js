@@ -69,3 +69,14 @@ test("reports a port that is already taken instead of failing later", async () =
     first.close();
   }
 });
+
+test("leaves no error listener behind once it listens, so a later server error is not swallowed", async () => {
+  const server = createHttpServer(app);
+  const before = server.listenerCount("error");
+  await listenLocal(server, 0);
+  try {
+    assert.equal(server.listenerCount("error"), before);
+  } finally {
+    server.close();
+  }
+});

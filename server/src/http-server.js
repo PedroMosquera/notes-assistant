@@ -18,6 +18,9 @@ export function createHttpServer(app, { maxHeaderSize = 8192, requestTimeoutMs =
 export function listenLocal(server, port) {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve(server));
+    server.listen(port, "127.0.0.1", () => {
+      server.off("error", reject);
+      resolve(server);
+    });
   });
 }
