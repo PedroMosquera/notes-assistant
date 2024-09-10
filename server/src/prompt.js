@@ -2,7 +2,7 @@
 // nothing in a file name can end the attribute.
 const escapeText = (text) => text.replaceAll("<", "&lt;");
 export const escapeAttribute = (value) => value.replace(/["<>]/g, "_");
-const escapeSection = (value) => value.replace(/["<]/g, "_");
+export const escapeSection = (value) => value.replace(/["<]/g, "_");
 
 export function formatNotes(notes) {
   return notes
