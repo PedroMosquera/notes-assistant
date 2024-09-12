@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { createApp } from "../src/app.js";
+import { createLimiter } from "../src/rate-limit.js";
 
 async function withServer(stream, fn, search, noteCount = 3, readNote) {
   const knowledge = search && { search, noteCount, readNote };
@@ -721,4 +722,39 @@ test("logs a notes search that took too long as unavailable", { timeout: 5000 },
     server.close();
   }
   assert.deepEqual(logged.mock.calls.map((c) => withoutId(c.arguments.join(" "))), ["notes search failed: unavailable"]);
+});
+
+test("refuses chat requests over the limit with 429, a wait in Retry-After and no model call", async () => {
+  let calls = 0;
+  const limiter = createLimiter({ limit: 2, windowMs: 60_000 });
+  const server = createApp({ stream: async (_m, onToken) => (calls += 1, onToken("ok")), limiter }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  const chat = () =>
+    fetch(`${base}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [user("hi")] }) });
+  try {
+    for (const res of [await chat(), await chat()]) await res.text();
+    const refused = await chat();
+    assert.equal(refused.status, 429);
+    assert.ok(Number(refused.headers.get("retry-after")) >= 59);
+    assert.match((await refused.json()).error, /Too many messages/);
+    assert.equal(calls, 2);
+    assert.equal((await fetch(`${base}/api/notes`)).status, 200, "only the chat is limited");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("limits chat to 20 requests a minute by default", async () => {
+  const server = createApp({ stream: async (_m, onToken) => onToken("ok") }).listen(0);
+  const chat = () =>
+    fetch(`http://localhost:${server.address().port}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  try {
+    const statuses = [];
+    for (let i = 0; i < 21; i += 1) statuses.push((await chat()).status);
+    assert.deepEqual([statuses.slice(0, 20).every((s) => s === 400), statuses[20]], [true, 429]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });

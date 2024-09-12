@@ -4,6 +4,7 @@ import { describeFailure } from "./failure.js";
 import { readyNotes } from "./knowledge-state.js";
 import { parseMessages } from "./messages.js";
 import { escapeAttribute } from "./prompt.js";
+import { createLimiter } from "./rate-limit.js";
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
@@ -18,7 +19,11 @@ function searchQuery(messages) {
 
 // notes is { state, knowledge } and may change while the server runs. A
 // knowledge that is already loaded can be passed on its own.
-export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000 }) {
+// Twenty a minute is more than anyone types, and each chat can be four billed
+// model requests.
+const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
+
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit() }) {
   const app = express();
   // The id ties a browser's failed reply to the server's lines about it.
   app.use((req, res, next) => {
@@ -43,6 +48,12 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   });
 
   app.post("/api/chat", async (req, res) => {
+    const allowed = limiter();
+    if (!allowed.ok) {
+      const seconds = Math.ceil(allowed.retryAfterMs / 1000);
+      res.set("Retry-After", String(seconds));
+      return res.status(429).json({ error: `Too many messages. Try again in ${seconds} seconds.` });
+    }
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });
     // Every provider call is billed, so a browser that went away must stop them.
