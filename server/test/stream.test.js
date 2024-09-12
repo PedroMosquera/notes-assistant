@@ -239,6 +239,32 @@ for (const [label, args] of [
   });
 }
 
+test("echoes every call the model made, one that is not JSON with empty arguments, and langchain warns about nothing", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const requests = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) {
+        return sseToolCalls(res, [
+          { id: "c1", name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
+          { id: "c2", name: "read_note", pieces: ["not json"] },
+        ]);
+      }
+      sse(res, ["Tuesday"]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "when?" }], () => {}, { notes: lisbon, readNote, configuration });
+    }
+  );
+  assert.deepEqual(requests[1].messages[2].tool_calls.map((c) => [c.id, c.function.arguments]), [
+    ["c1", '{"source":"lisbon-trip.md"}'],
+    ["c2", "{}"],
+  ]);
+  assert.equal(warn.mock.callCount(), 0, warn.mock.calls.map((c) => c.arguments.join(" ")).join("|"));
+});
+
 test("lets the model read again after a read, up to three tool rounds, and then asks for the answer without tools", async () => {
   const requests = [];
   const read = [];

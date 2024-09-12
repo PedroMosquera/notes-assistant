@@ -31,6 +31,19 @@ function toChatMessages(messages, notes, tools) {
   ];
 }
 
+// langchain builds the request's tool calls from tool_calls and has no form
+// for arguments that are not JSON. Such a call goes back with empty arguments,
+// since the API refuses a tool result whose call is missing.
+function echoCall({ id, function: fn }) {
+  let args;
+  try {
+    args = JSON.parse(fn.arguments);
+  } catch {
+    args = {};
+  }
+  return { id, name: fn.name, args: args && typeof args === "object" && !Array.isArray(args) ? args : {}, type: "tool_call" };
+}
+
 // Streams the answer through onToken and resolves to { cut }, true when the
 // answer stopped at the maxTokens limit rather than where the model ended it.
 export async function streamModel(messages, onToken, { signal: caller, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
@@ -125,8 +138,6 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
       results.push(new ToolMessage(result.text, call.id));
     }
     signal?.throwIfAborted();
-    // The streamed calls carry an index that is not part of the request format.
-    const echoed = calls.map(({ id, type, function: fn }) => ({ id, type, function: fn }));
-    conversation.push(new AIMessage({ content: reply.content, additional_kwargs: { tool_calls: echoed } }), ...results);
+    conversation.push(new AIMessage({ content: reply.content, tool_calls: calls.map(echoCall) }), ...results);
   }
 }
