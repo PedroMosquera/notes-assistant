@@ -69,3 +69,11 @@ test("JSON without an error text falls back to the generic message and never sho
     assert.equal(shown.retry, false);
   }
 });
+
+test("the server's own rate limit shows its text and offers Retry, also without a JSON body", async () => {
+  const limited = await errorFromResponse(new Response(JSON.stringify({ error: "Too many messages. Try again in 12 seconds." }), { status: 429 }));
+  assert.deepEqual(describeError(limited), { text: "Too many messages. Try again in 12 seconds.", retry: true });
+  const bare = describeError(await errorFromResponse(new Response("", { status: 429 })));
+  assert.equal(bare.retry, true);
+  assert.match(bare.text, /Too many/);
+});

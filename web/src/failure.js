@@ -7,15 +7,20 @@ export class ServerError extends Error {
 
 // The server answers a refused request with JSON, but a proxy or a limit
 // can answer with HTML or nothing, and that must not turn into a parse error.
+// A 429 is the server's own chat limit, which passes, so it can be retried.
+const FALLBACK = {
+  unavailable: "The server could not handle the request. Try again.",
+  rate_limit: "Too many messages. Wait a minute and try again.",
+  request: "The server refused the request.",
+};
+
 export async function errorFromResponse(res) {
-  const retryable = res.status >= 500;
+  const code = res.status >= 500 ? "unavailable" : res.status === 429 ? "rate_limit" : "request";
   try {
     const data = await res.json();
-    if (typeof data?.error === "string") return new ServerError(data.error, retryable ? "unavailable" : "request");
+    if (typeof data?.error === "string") return new ServerError(data.error, code);
   } catch {}
-  return retryable
-    ? new ServerError("The server could not handle the request. Try again.", "unavailable")
-    : new ServerError("The server refused the request.", "request");
+  return new ServerError(FALLBACK[code], code);
 }
 
 // Only ServerError text is shown as is: it was written by the server for the
