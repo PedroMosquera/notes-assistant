@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import express from "express";
 import { describeFailure } from "./failure.js";
 import { readyNotes } from "./knowledge-state.js";
@@ -19,9 +20,12 @@ function searchQuery(messages) {
 // knowledge that is already loaded can be passed on its own.
 export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000 }) {
   const app = express();
+  // The id ties a browser's failed reply to the server's lines about it.
   app.use((req, res, next) => {
     const started = Date.now();
-    res.on("finish", () => log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`));
+    req.id = randomUUID().slice(0, 8);
+    res.set("X-Request-Id", req.id);
+    res.on("finish", () => log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms id=${req.id}`));
     next();
   });
   // A page on another domain can be made to resolve to 127.0.0.1 (DNS
@@ -60,12 +64,12 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         });
         notes = await Promise.race([knowledge.search(searchQuery(messages)), giveUp]).finally(() => clearTimeout(timer));
       } catch (err) {
-        console.error("notes search failed:", describeFailure(err).code);
+        console.error("notes search failed:", describeFailure(err).code, `id=${req.id}`);
       }
     }
     const counts = { reads: 0, tokens: 0 };
     const logChat = (outcome) =>
-      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} outcome=${outcome}`);
+      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} outcome=${outcome} id=${req.id}`);
     if (abort.signal.aborted) return logChat("aborted");
     res.set({
       "Content-Type": "text/event-stream",
@@ -91,7 +95,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
       });
       send("done", result?.cut ? { cut: "length" } : {});
     } catch (err) {
-      console.error("model call failed:", err.name, err.status ?? "");
+      console.error("model call failed:", err.name, err.status ?? "", `id=${req.id}`);
       const failure = describeFailure(err);
       outcome = abort.signal.aborted ? "aborted" : failure.code;
       send("error", failure);
@@ -101,11 +105,11 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     }
   });
 
-  app.use((err, _req, res, next) => {
+  app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large." });
     if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: "The request could not be read." });
-    console.error("request failed:", err.name);
+    console.error("request failed:", err.name, `id=${req.id}`);
     res.status(500).json({ error: "The server failed to handle the request." });
   });
 

@@ -35,6 +35,8 @@ async function withServer(stream, fn, search, noteCount = 3, readNote) {
 }
 
 const user = (content) => ({ role: "user", content });
+// The request id differs on every run, so tests that compare whole lines drop it.
+const withoutId = (line) => line.replace(/ id=\w+$/, "");
 const reply = (text) => async (_messages, onToken) => onToken(text);
 
 test("streams tokens as server-sent events and ends with done", async () => {
@@ -479,9 +481,9 @@ test("logs one line per request with method, path, status and time, never the bo
     server.close();
   }
   assert.equal(lines.length, 3);
-  assert.match(lines[0], /^GET \/api\/notes 200 \d+ms$/);
-  assert.match(lines[1], /^POST \/api\/chat 200 \d+ms$/);
-  assert.match(lines[2], /^POST \/api\/chat 400 \d+ms$/);
+  assert.match(lines[0], /^GET \/api\/notes 200 \d+ms id=\w+$/);
+  assert.match(lines[1], /^POST \/api\/chat 200 \d+ms id=\w+$/);
+  assert.match(lines[2], /^POST \/api\/chat 400 \d+ms id=\w+$/);
   assert.ok(!lines.join("\n").match(/abc123|private|secret/));
 });
 
@@ -560,7 +562,7 @@ test("makes no model call for a browser that left while the notes were searched,
   const chatLogged = new Promise((r) => (logged = r));
   const lines = [];
   const log = (line) => {
-    lines.push(line);
+    lines.push(withoutId(line));
     if (line.startsWith("chat ")) logged();
   };
   const server = createApp({ stream: async () => void (streamed += 1), knowledge, log }).listen(0);
@@ -584,6 +586,32 @@ test("makes no model call for a browser that left while the notes were searched,
   }
 });
 
+test("tags the request line, the chat line and the response with one id per request", async () => {
+  const lines = [];
+  const server = createApp({ stream: reply("ok"), log: (line) => lines.push(line) }).listen(0);
+  const ids = [];
+  try {
+    for (const text of ["one", "two"]) {
+      const res = await fetch(`http://localhost:${server.address().port}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [user(text)] }),
+      });
+      await res.text();
+      ids.push(res.headers.get("x-request-id"));
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  assert.match(ids[0], /^[0-9a-f]{8}$/);
+  assert.notEqual(ids[0], ids[1]);
+  for (const id of ids) {
+    assert.equal(lines.filter((l) => l.endsWith(` id=${id}`)).length, 2, lines.join("|"));
+  }
+});
+
 test("logs the outcome of each chat as counts and a code, never text", async (t) => {
   t.mock.method(console, "error", () => {});
   const lines = [];
@@ -594,7 +622,7 @@ test("logs the outcome of each chat as counts and a code, never text", async (t)
     await onToken("two");
   };
   const knowledge = { noteCount: 1, search: async () => [{ source: "a.md", text: "alpha" }, { source: "a.md", text: "more" }, { source: "b.md", text: "beta" }] };
-  const server = createApp({ stream, knowledge, log: (line) => lines.push(line) }).listen(0);
+  const server = createApp({ stream, knowledge, log: (line) => lines.push(withoutId(line)) }).listen(0);
   const chat = (text) =>
     fetch(`http://localhost:${server.address().port}/api/chat`, {
       method: "POST",
@@ -630,7 +658,7 @@ test("logs a chat the browser walked away from as aborted, not as a failure", { 
   const server = createApp({
     stream,
     log: (line) => {
-      lines.push(line);
+      lines.push(withoutId(line));
       if (line.startsWith("chat ")) logged();
     },
   }).listen(0);
@@ -676,7 +704,7 @@ test("logs why a notes search failed as a failure code, never the provider's tex
       throw err;
     });
   }
-  const lines = logged.mock.calls.map((c) => c.arguments.join(" "));
+  const lines = logged.mock.calls.map((c) => withoutId(c.arguments.join(" ")));
   assert.deepEqual(lines, ["notes search failed: auth", "notes search failed: quota"]);
 });
 
@@ -692,5 +720,5 @@ test("logs a notes search that took too long as unavailable", { timeout: 5000 },
   } finally {
     server.close();
   }
-  assert.deepEqual(logged.mock.calls.map((c) => c.arguments.join(" ")), ["notes search failed: unavailable"]);
+  assert.deepEqual(logged.mock.calls.map((c) => withoutId(c.arguments.join(" "))), ["notes search failed: unavailable"]);
 });
