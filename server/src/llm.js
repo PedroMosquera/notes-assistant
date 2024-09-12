@@ -46,6 +46,7 @@ function echoCall({ id, function: fn }) {
 
 // Streams the answer through onToken and resolves to { cut }, true when the
 // answer stopped at the maxTokens limit rather than where the model ended it.
+// onUsage gets the billed { input, output } tokens of each request it makes.
 export async function streamModel(messages, onToken, { signal: caller, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -69,7 +70,7 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
 
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-async function runConversation(messages, onToken, { notes, readNote, onRead, configuration, signal }) {
+async function runConversation(messages, onToken, { notes, readNote, onRead, onUsage, configuration, signal }) {
   const chat = new ChatOpenAI({
     modelName: "gpt-4o-mini-2024-07-18",
     temperature: 0.2,
@@ -102,6 +103,8 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, con
       }
       reply = reply ? reply.concat(chunk) : chunk;
     }
+    const usage = reply?.usage_metadata;
+    if (usage) onUsage?.({ input: usage.input_tokens, output: usage.output_tokens });
     const calls = offer ? reply?.additional_kwargs.tool_calls ?? [] : [];
     if (calls.length === 0) {
       // An empty answer, or only words before a tool call, would otherwise

@@ -24,7 +24,7 @@ npm run dev:server
 npm run dev:web
 ```
 
-The web app runs on http://localhost:5173 and proxies `/api` to the server at 127.0.0.1 on `PORT`. The server listens on 127.0.0.1 only, so other machines on the network cannot reach it. The page follows the system light or dark setting. At startup the server says whether the key and a notes folder are set. It logs one line per request (method, path, status, time) and one per chat (message, note and token counts and the outcome, never any text), each ending with an id that the response also carries in its `X-Request-Id` header, and on SIGINT or SIGTERM it lets replies in flight finish and saves the embeddings indexing has paid for so far, for up to 10 seconds, before it exits.
+The web app runs on http://localhost:5173 and proxies `/api` to the server at 127.0.0.1 on `PORT`. The server listens on 127.0.0.1 only, so other machines on the network cannot reach it. The page follows the system light or dark setting. At startup the server says whether the key and a notes folder are set. It logs one line per request (method, path, status, time) and one per chat (message, note and token counts, the input and output tokens billed and the outcome, never any text), each ending with an id that the response also carries in its `X-Request-Id` header, and on SIGINT or SIGTERM it lets replies in flight finish and saves the embeddings indexing has paid for so far, for up to 10 seconds, before it exits.
 
 ## Test
 

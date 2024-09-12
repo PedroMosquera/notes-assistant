@@ -33,21 +33,34 @@ const chunk = (delta, finish_reason = null) =>
 
 const startStream = (res) => res.writeHead(200, { "Content-Type": "text/event-stream" });
 
+// With stream_options.include_usage the API ends with a chunk that has no
+// choices and the token counts of the whole request.
+const usageChunk = ([input, output]) =>
+  `data: ${JSON.stringify({
+    id: "chatcmpl-test",
+    object: "chat.completion.chunk",
+    created: 1687000000,
+    model: "gpt-4o-mini-2024-07-18",
+    choices: [],
+    usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output },
+  })}\n\n`;
+
 // Streams the tokens, then finishes with "stop" or the given finish reason.
 // The caller ends the response. With stall the finish chunk is left out, like
-// a provider that hangs mid-reply.
-export const sse = (res, deltas, { stall = false, finish = "stop" } = {}) => {
+// a provider that hangs mid-reply. usage is [input, output] tokens.
+export const sse = (res, deltas, { stall = false, finish = "stop", usage } = {}) => {
   startStream(res);
   res.write(chunk({ role: "assistant", content: "" }));
   for (const d of deltas) res.write(chunk({ content: d }));
   if (!stall) res.write(chunk({}, finish));
+  if (usage) res.write(usageChunk(usage));
 };
 
 // Streams tool calls the way the API does: for each call its id and name
 // first, then the arguments in pieces, and a finish reason of tool_calls.
 // calls is [{ name, pieces, id? }]. text is what the model writes before the
 // calls, which some models do.
-export const sseToolCalls = (res, calls, { text = [] } = {}) => {
+export const sseToolCalls = (res, calls, { text = [], usage } = {}) => {
   startStream(res);
   res.write(chunk({ role: "assistant", content: text.length ? "" : null }));
   for (const t of text) res.write(chunk({ content: t }));
@@ -56,6 +69,7 @@ export const sseToolCalls = (res, calls, { text = [] } = {}) => {
     for (const piece of pieces) res.write(chunk({ tool_calls: [{ index, function: { arguments: piece } }] }));
   });
   res.write(chunk({}, "tool_calls"));
+  if (usage) res.write(usageChunk(usage));
   res.end("data: [DONE]\n\n");
 };
 

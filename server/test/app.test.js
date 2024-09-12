@@ -580,7 +580,7 @@ test("makes no model call for a browser that left while the notes were searched,
     controller.abort();
     await chatLogged;
     assert.equal(streamed, 0);
-    assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=0 outcome=aborted"), lines.join("|"));
+    assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=0 in=0 out=0 outcome=aborted"), lines.join("|"));
   } finally {
     server.closeAllConnections();
     server.close();
@@ -613,12 +613,14 @@ test("tags the request line, the chat line and the response with one id per requ
   }
 });
 
-test("logs the outcome of each chat as counts and a code, never text", async (t) => {
+test("logs the outcome of each chat as counts, billed tokens and a code, never text", async (t) => {
   t.mock.method(console, "error", () => {});
   const lines = [];
   const stream = async (messages, onToken, options) => {
     if (messages.at(-1).content === "fail") throw Object.assign(new Error("sk-secret-123"), { status: 429 });
     options.onRead("a.md");
+    options.onUsage({ input: 900, output: 5 });
+    options.onUsage({ input: 1500, output: 12 });
     await onToken("one");
     await onToken("two");
   };
@@ -640,8 +642,8 @@ test("logs the outcome of each chat as counts and a code, never text", async (t)
   }
   const chats = lines.filter((l) => l.startsWith("chat "));
   assert.deepEqual(chats, [
-    "chat messages=1 notes=2 reads=1 tokens=2 outcome=ok",
-    "chat messages=1 notes=2 reads=0 tokens=0 outcome=rate_limit",
+    "chat messages=1 notes=2 reads=1 tokens=2 in=2400 out=17 outcome=ok",
+    "chat messages=1 notes=2 reads=0 tokens=0 in=0 out=0 outcome=rate_limit",
   ]);
   assert.ok(!lines.join("\n").match(/private|secret/));
 });
@@ -678,7 +680,7 @@ test("logs a chat the browser walked away from as aborted, not as a failure", { 
     server.closeAllConnections();
     server.close();
   }
-  assert.ok(lines.includes("chat messages=1 notes=0 reads=0 tokens=1 outcome=aborted"), lines.join("|"));
+  assert.ok(lines.includes("chat messages=1 notes=0 reads=0 tokens=1 in=0 out=0 outcome=aborted"), lines.join("|"));
 });
 
 test("ends with done that says when the reply was cut at the length limit", async () => {

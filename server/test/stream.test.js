@@ -737,3 +737,23 @@ test("ignores a tool call in the reply to a request that offered no tools, and f
   assert.equal(requests.at(-1).tools, undefined);
   assert.equal(read.length, 3);
 });
+
+test("reports the billed tokens of each round through onUsage", async () => {
+  const usage = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { usage: [900, 20] });
+      sse(res, ["Done."], { usage: [1500, 40] });
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      await streamModel([{ role: "user", content: "hi" }], () => {}, {
+        notes: lisbon,
+        readNote: readNumbered,
+        onUsage: (u) => usage.push(u),
+        configuration,
+      });
+    }
+  );
+  assert.deepEqual(usage, [{ input: 900, output: 20 }, { input: 1500, output: 40 }]);
+});
