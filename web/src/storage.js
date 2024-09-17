@@ -4,13 +4,24 @@ export const STORAGE_KEY = "notes-chat.conversation";
 const VERSION = 1;
 const MAX_RAW_CHARS = 100_000;
 
+const isCitation = (c) =>
+  typeof c?.source === "string" && Object.keys(c).every((k) => k === "source" || (k === "section" && typeof c.section === "string"));
+
 function cleanMessage(m) {
   if (!m || (m.role !== "user" && m.role !== "assistant")) return null;
   if (typeof m.content !== "string" || !m.content.trim()) return null;
   if (m.cut !== undefined && m.cut !== "length") return null;
   const hasSources = m.sources !== undefined;
   if (hasSources && (!Array.isArray(m.sources) || !m.sources.every((s) => typeof s === "string"))) return null;
-  return { role: m.role, content: m.content, ...(hasSources && { sources: m.sources }), ...(m.cut && { cut: m.cut }) };
+  const hasCitations = m.citations !== undefined;
+  if (hasCitations && (!Array.isArray(m.citations) || !m.citations.every(isCitation))) return null;
+  return {
+    role: m.role,
+    content: m.content,
+    ...(hasSources && { sources: m.sources }),
+    ...(hasCitations && { citations: m.citations }),
+    ...(m.cut && { cut: m.cut }),
+  };
 }
 
 // Missing or blocked storage throws inside the try and reads as no conversation.

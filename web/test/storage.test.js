@@ -178,3 +178,22 @@ test("a reply cut at the length limit keeps its note after a reload", () => {
 test("a saved cut field with another value drops the conversation like any other bad shape", () => {
   assert.deepEqual(loadConversation(fakeStorage(stored([user("a"), { role: "assistant", content: "b", cut: "<b>" }]))), []);
 });
+
+test("keeps an answer's citations, also an empty list, through a save and a load", () => {
+  const storage = fakeStorage();
+  const messages = [
+    user("when?"),
+    { role: "assistant", content: "Friday.", sources: ["a.md"], citations: [{ source: "a.md", section: "Flights" }, { source: "b.md" }] },
+    user("and?"),
+    { role: "assistant", content: "No idea.", citations: [] },
+  ];
+  assert.equal(saveConversation(storage, messages), true);
+  assert.deepEqual(loadConversation(storage), messages);
+});
+
+test("drops a saved conversation whose citations are not of the expected shape", () => {
+  for (const citations of ["a.md", [null], [{ source: 7 }], [{ source: "a.md", section: 7 }], [{ source: "a.md", extra: "<b>" }]]) {
+    const raw = stored([user("q"), { role: "assistant", content: "a", citations }]);
+    assert.deepEqual(loadConversation(fakeStorage(raw)), [], JSON.stringify(citations));
+  }
+});
