@@ -1,4 +1,5 @@
 import { replyNote } from "./hints.js";
+import { describeCitations } from "./sources.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 // The local date, which is the day the user sees, not the UTC one.
@@ -15,6 +16,7 @@ export function conversationMarkdown(messages, date) {
     parts.push(m.role === "user" ? "## You" : "## Assistant", escapeTurnHeadings(m.content));
     if (replyNote(m)) parts.push(`_${replyNote(m)}_`);
     if (m.sources?.length) parts.push(`Notes checked: ${m.sources.join(", ")}`);
+    if (m.citations) parts.push(describeCitations(m.citations));
   }
   return `${parts.join("\n\n")}\n`;
 }

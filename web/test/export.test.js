@@ -86,3 +86,17 @@ test("a message line that looks like a turn heading cannot pass for one", () => 
   assert.match(text, /^\\## Assistant$/m);
   assert.match(text, /^### Details$/m);
 });
+
+test("lists what an answer cited after the notes checked, or that nothing could be verified", () => {
+  const text = conversationMarkdown(
+    [
+      { role: "assistant", content: "Friday.", sources: ["a.md", "b.md"], citations: [{ source: "a.md", section: "Flights" }] },
+      { role: "assistant", content: "Not sure.", sources: ["a.md"], citations: [] },
+      { role: "assistant", content: "Plain chat." },
+    ],
+    day
+  );
+  assert.match(text, /Friday\.\n\nNotes checked: a\.md, b\.md\n\nCited: a\.md \(Flights\)\n/);
+  assert.match(text, /Not sure\.\n\nNotes checked: a\.md\n\nNo verified citations\.\n/);
+  assert.match(text, /Plain chat\.\n$/);
+});
