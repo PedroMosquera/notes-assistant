@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { describeSources } from "./sources.js";
+import { describeCitations, describeSources } from "./sources.js";
 import { applyEvent } from "./reply.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
@@ -192,6 +192,7 @@ export default function App() {
             {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
             {replyNote(m) && <span className="sources">{replyNote(m)}</span>}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
+            {m.citations && <span className="sources">{describeCitations(m.citations)}</span>}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
               <button type="button" className="link copy" onClick={() => copy(i, m.content)}>
                 {copyLabel(copied, i, "Copy")}

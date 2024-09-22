@@ -25,3 +25,9 @@ test("marks a reply cut at the length limit and leaves a plain done alone", () =
 test("ignores events it does not know", () => {
   assert.equal(applyEvent(empty, { event: "ping", data: {} }), empty);
 });
+
+test("keeps the citations the server verified for the reply", () => {
+  const cited = applyEvent(empty, { event: "citations", data: { citations: [{ source: "a.md", section: "S" }] } });
+  assert.deepEqual(cited.citations, [{ source: "a.md", section: "S" }]);
+  assert.deepEqual(applyEvent(empty, { event: "citations", data: { citations: [] } }).citations, []);
+});
