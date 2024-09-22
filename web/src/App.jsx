@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { addSource, describeSources } from "./sources.js";
+import { describeSources } from "./sources.js";
+import { applyEvent } from "./reply.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
@@ -89,32 +90,12 @@ export default function App() {
       if (!res.ok) throw await errorFromResponse(res);
       for await (const { event, data } of readChatEvents(res.body)) {
         if (id !== conversation.current) return;
-        if (event === "token") {
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            return [...prev.slice(0, -1), { ...last, content: last.content + data.token }];
-          });
-        } else if (event === "sources") {
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            return [...prev.slice(0, -1), { ...last, sources: data.sources }];
-          });
-        } else if (event === "reading") {
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            return [
-              ...prev.slice(0, -1),
-              { ...last, reading: data.source, sources: addSource(last.sources, data.source) },
-            ];
-          });
-        } else if (event === "done" && data.cut) {
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            return [...prev.slice(0, -1), { ...last, cut: data.cut }];
-          });
-        } else if (event === "error") {
-          throw new ServerError(data.error, data.code);
-        }
+        if (event === "error") throw new ServerError(data.error, data.code);
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          const next = applyEvent(last, { event, data });
+          return next === last ? prev : [...prev.slice(0, -1), next];
+        });
       }
       if (id !== conversation.current) return;
       setStatus("idle");
