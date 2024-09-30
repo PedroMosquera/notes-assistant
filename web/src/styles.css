@@ -150,6 +150,29 @@ h1 {
   color: var(--muted);
 }
 
+/* What the answer cites is a claim about it, so it reads in the text colour,
+   unlike the muted list of notes that were only looked at. */
+.cited {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.cited ul {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cited li {
+  display: inline;
+}
+
+.cited li + li::before {
+  content: ", ";
+}
+
 .reading {
   font-size: 0.9rem;
   font-style: italic;

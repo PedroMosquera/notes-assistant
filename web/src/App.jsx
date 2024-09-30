@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { describeCitations, describeSources } from "./sources.js";
+import { citationLabel, describeSources } from "./sources.js";
 import { applyEvent } from "./reply.js";
 import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
@@ -192,7 +192,17 @@ export default function App() {
             {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
             {replyNote(m) && <span className="sources">{replyNote(m)}</span>}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
-            {m.citations && <span className="sources">{describeCitations(m.citations)}</span>}
+            {m.citations?.length === 0 && <div className="cited">No verified citations.</div>}
+            {m.citations?.length > 0 && (
+              <div className="cited">
+                Cited:{" "}
+                <ul aria-label="Cited notes">
+                  {m.citations.map((c) => (
+                    <li key={`${c.source}\0${c.section ?? ""}`}>{citationLabel(c)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
               <button type="button" className="link copy" onClick={() => copy(i, m.content)}>
                 {copyLabel(copied, i, "Copy")}
