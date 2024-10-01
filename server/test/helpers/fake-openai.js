@@ -61,6 +61,16 @@ export const sse = (res, deltas, { stall = false, finish = "stop", usage } = {})
 export const sseAnswer = (res, deltas, { citations = [], ...options } = {}) =>
   sse(res, ['{"answer":"', ...deltas.map((d) => JSON.stringify(d).slice(1, -1)), `","citations":${JSON.stringify(citations)}}`], options);
 
+// A strict JSON reply the model declines to give: the text comes in the
+// delta's refusal field and content stays null.
+export const sseRefusal = (res, pieces) => {
+  startStream(res);
+  res.write(chunk({ role: "assistant", content: null, refusal: "" }));
+  for (const p of pieces) res.write(chunk({ refusal: p }));
+  res.write(chunk({}, "stop"));
+  res.end("data: [DONE]\n\n");
+};
+
 // Streams tool calls the way the API does: for each call its id and name
 // first, then the arguments in pieces, and a finish reason of tool_calls.
 // calls is [{ name, pieces, id? }]. text is what the model writes before the

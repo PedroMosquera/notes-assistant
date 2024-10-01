@@ -80,6 +80,9 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     maxTokens: 512,
     maxRetries: 0,
     configuration,
+    // A refusal of the JSON answer comes in the delta's refusal field, which
+    // langchain passes on only in the raw response.
+    __includeRawResponse: true,
   });
   const structured = notes?.length > 0;
   const offerTool = Boolean(readNote && structured);
@@ -101,9 +104,10 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     let tokens = 0;
     let shown = "";
     for await (const chunk of stream) {
+      const refusal = chunk.additional_kwargs.__raw_response?.choices?.[0]?.delta?.refusal;
       reply = reply ? reply.concat(chunk) : chunk;
-      if (!chunk.content) continue;
-      const text = structured ? partialAnswer(reply.content).slice(shown.length) : chunk.content;
+      if (!chunk.content && !refusal) continue;
+      const text = refusal || (structured ? partialAnswer(reply.content).slice(shown.length) : chunk.content);
       if (!text) continue;
       shown += text;
       // Text the model wrote before a tool call is already on screen.

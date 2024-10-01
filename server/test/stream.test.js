@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { streamModel } from "../src/llm.js";
-import { sse, sseAnswer, sseToolCall, sseToolCalls, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseAnswer, sseRefusal, sseToolCall, sseToolCalls, withFakeOpenAI } from "./helpers/fake-openai.js";
 import { ANSWER_FORMAT } from "../src/answer.js";
 
 process.env.OPENAI_API_KEY = "test-key";
@@ -828,4 +828,17 @@ test("a JSON answer cut at the length limit keeps its text and has no citations"
   );
   assert.equal(tokens.join(""), "A long answer");
   assert.deepEqual(result, { cut: true, citations: [] });
+});
+
+test("streams a refusal of the JSON answer as the reply text, with no citations", async () => {
+  const tokens = [];
+  let result;
+  await withFakeOpenAI(
+    (_body, res) => sseRefusal(res, ["I can't ", "help with that."]),
+    async (configuration) => {
+      result = await streamModel([{ role: "user", content: "q" }], (t) => tokens.push(t), { notes: lisbon, readNote, configuration });
+    }
+  );
+  assert.deepEqual(tokens, ["I can't ", "help with that."]);
+  assert.deepEqual(result, { cut: false, citations: [] });
 });
