@@ -8,7 +8,7 @@ import { createApp } from "../src/app.js";
 import { indexInBackground } from "../src/knowledge-state.js";
 import { loadKnowledge } from "../src/knowledge.js";
 import { streamModel } from "../src/llm.js";
-import { sse, sseToolCall, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseAnswer, sseToolCall, withFakeOpenAI } from "./helpers/fake-openai.js";
 import { WordEmbeddings } from "./helpers/word-embeddings.js";
 
 process.env.OPENAI_API_KEY = "test-key";
@@ -18,8 +18,9 @@ const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url)
 // Real app, real retrieval and the real streamModel, with only the embeddings
 // and the OpenAI endpoint replaced. Returns what the model was sent and what
 // the browser would receive.
-const replyOk = (_requests, res) => {
-  sse(res, ["ok"]);
+// With notes the model is asked for the JSON answer format.
+const replyOk = (requests, res) => {
+  (requests.at(-1).response_format ? sseAnswer : sse)(res, ["ok"]);
   res.end("data: [DONE]\n\n");
 };
 
@@ -93,7 +94,7 @@ test("a note that tries to give instructions stays inside one escaped note block
 test("the model reads a whole note: the browser gets sources, reading, tokens and the note reaches the model", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
-    sse(res, ["Back on ", "Tuesday"]);
+    sseAnswer(res, ["Back on ", "Tuesday"]);
     res.end("data: [DONE]\n\n");
   });
   assert.deepEqual(events.map((e) => e.event), ["sources", "reading", "token", "token", "done"]);
@@ -117,7 +118,7 @@ test("a note whose path has quotes and angle brackets can be read under the name
         const shown = /source="([^"]+)"/.exec(seen[0].messages[0].content)[1];
         return sseToolCall(res, "read_note", [JSON.stringify({ source: shown })]);
       }
-      sse(res, ["At nine."]);
+      sseAnswer(res, ["At nine."]);
       res.end("data: [DONE]\n\n");
     });
     assert.deepEqual(events.slice(0, 2), [
@@ -133,7 +134,7 @@ test("a note whose path has quotes and angle brackets can be read under the name
 test("a read_note call for a file outside the notes folder leaks nothing and sends no reading event", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"../package.json"}']);
-    sse(res, ["I could not read that."]);
+    sseAnswer(res, ["I could not read that."]);
     res.end("data: [DONE]\n\n");
   });
   assert.deepEqual(events.map((e) => e.event), ["sources", "token", "done"]);
@@ -151,7 +152,7 @@ test("a chat started while the notes index has no notes, and one after it does",
   await withFakeOpenAI(
     (body, res) => {
       systemPrompts.push(body.messages[0].content);
-      replyOk(null, res);
+      replyOk([body], res);
     },
     async (configuration) => {
       const server = createApp({

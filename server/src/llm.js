@@ -5,6 +5,7 @@ import {
   SystemMessage,
   ToolMessage,
 } from "@langchain/core/messages";
+import { ANSWER_FORMAT, parseAnswer, partialAnswer } from "./answer.js";
 import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, readNoteCall } from "./tools.js";
 
@@ -46,6 +47,8 @@ function echoCall({ id, function: fn }) {
 
 // Streams the answer through onToken and resolves to { cut }, true when the
 // answer stopped at the maxTokens limit rather than where the model ended it.
+// With notes the model answers in the JSON answer format, only its answer text
+// is streamed, and the result also has the model's citations, unchecked.
 // onUsage gets the billed { input, output } tokens of each request it makes.
 export async function streamModel(messages, onToken, { signal: caller, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
   const controller = new AbortController();
@@ -78,7 +81,8 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     maxRetries: 0,
     configuration,
   });
-  const offerTool = Boolean(readNote && notes?.length);
+  const structured = notes?.length > 0;
+  const offerTool = Boolean(readNote && structured);
   const conversation = toChatMessages(messages, notes, offerTool);
   let roundsLeft = offerTool ? MAX_TOOL_ROUNDS : 0;
   let executed = 0;
@@ -90,18 +94,22 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     // langchain runs in the background when LANGCHAIN_CALLBACKS_BACKGROUND is set.
     const stream = await chat.stream(conversation, {
       signal,
+      ...(structured && { response_format: ANSWER_FORMAT }),
       ...(offer && { tools: [{ type: "function", function: READ_NOTE }] }),
     });
     let reply;
     let tokens = 0;
+    let shown = "";
     for await (const chunk of stream) {
-      if (chunk.content) {
-        // Text the model wrote before a tool call is already on screen.
-        const separator = tokens === 0 && wroteBefore ? "\n\n" : "";
-        tokens += 1;
-        await onToken(separator + chunk.content);
-      }
       reply = reply ? reply.concat(chunk) : chunk;
+      if (!chunk.content) continue;
+      const text = structured ? partialAnswer(reply.content).slice(shown.length) : chunk.content;
+      if (!text) continue;
+      shown += text;
+      // Text the model wrote before a tool call is already on screen.
+      const separator = tokens === 0 && wroteBefore ? "\n\n" : "";
+      tokens += 1;
+      await onToken(separator + text);
     }
     const usage = reply?.usage_metadata;
     if (usage) onUsage?.({ input: usage.input_tokens, output: usage.output_tokens });
@@ -110,7 +118,8 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
       // An empty answer, or only words before a tool call, would otherwise
       // end with done and nothing that answers the question.
       if (tokens === 0) throw new Error("The model returned no text.");
-      return { cut: reply.response_metadata?.finish_reason === "length" };
+      const cut = reply.response_metadata?.finish_reason === "length";
+      return structured ? { cut, citations: parseAnswer(reply.content).citations } : { cut };
     }
     wroteBefore ||= tokens > 0;
     roundsLeft -= 1;

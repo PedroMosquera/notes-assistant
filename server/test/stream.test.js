@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { streamModel } from "../src/llm.js";
-import { sse, sseToolCall, sseToolCalls, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { sse, sseAnswer, sseToolCall, sseToolCalls, withFakeOpenAI } from "./helpers/fake-openai.js";
+import { ANSWER_FORMAT } from "../src/answer.js";
 
 process.env.OPENAI_API_KEY = "test-key";
 
@@ -97,7 +98,7 @@ test("puts the retrieved notes in the system message, not in a user message", as
   await withFakeOpenAI(
     (body, res) => {
       sent = body.messages.map((m) => [m.role, m.content]);
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -144,7 +145,7 @@ test("offers read_note, runs the call the model makes and sends the result back"
     (body, res) => {
       requests.push(body);
       if (requests.length === 1) return sseToolCall(res, "read_note", ['{"sou', 'rce":"lisbon', '-trip.md"}']);
-      sse(res, ["Back on ", "Tuesday"]);
+      sseAnswer(res, ["Back on ", "Tuesday"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -190,7 +191,7 @@ test("reports each note it really read through onRead", async () => {
     (_body, res) => {
       requests += 1;
       if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -217,7 +218,7 @@ for (const [label, args] of [
       (body, res) => {
         requests.push(body);
         if (requests.length === 1) return sseToolCall(res, "read_note", [args]);
-        sse(res, ["I could not find it."]);
+        sseAnswer(res, ["I could not find it."]);
         res.end("data: [DONE]\n\n");
       },
       async (configuration) => {
@@ -251,7 +252,7 @@ test("echoes every call the model made, one that is not JSON with empty argument
           { id: "c2", name: "read_note", pieces: ["not json"] },
         ]);
       }
-      sse(res, ["Tuesday"]);
+      sseAnswer(res, ["Tuesday"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -272,7 +273,7 @@ test("lets the model read again after a read, up to three tool rounds, and then 
     (body, res) => {
       requests.push(body);
       if (body.tools) return sseToolCall(res, "read_note", [args(requests.length)]);
-      sse(res, ["Final answer."]);
+      sseAnswer(res, ["Final answer."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -303,7 +304,7 @@ test("stops running calls after five in one request and answers the rest as not 
           { id: `b${requests.length}`, name: "read_note", pieces: [args(requests.length * 2 + 1)] },
         ]);
       }
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -329,7 +330,7 @@ test("stops offering read_note once five calls have run in the request", async (
         const n = requests.length * 3;
         return sseToolCalls(res, [0, 1, 2].map((i) => ({ id: `c${n + i}`, name: "read_note", pieces: [args(n + i)] })));
       }
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -343,8 +344,9 @@ test("keeps text written before a tool call apart from the answer that follows i
   const tokens = [];
   await withFakeOpenAI(
     (body, res) => {
-      if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { text: ["Let me ", "check."] });
-      sse(res, ["Fi", "nal."]);
+      const text = ['{"answer":"Let me ', 'check.","citations":[]}'];
+      if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { text });
+      sseAnswer(res, ["Fi", "nal."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -392,7 +394,7 @@ test("does not offer read_note when there is no way to read a note", async () =>
   await withFakeOpenAI(
     (b, res) => {
       body = b;
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -410,7 +412,7 @@ test("waits for onRead before the model's answer is requested, so the reading st
     (_body, res) => {
       requests += 1;
       if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
-      sse(res, ["Tuesday"]);
+      sseAnswer(res, ["Tuesday"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -494,7 +496,7 @@ test("a call to a tool that does not exist is answered without echoing the inven
     (body, res) => {
       requests.push(body);
       if (requests.length === 1) return sseToolCall(res, "web search!", ['{"q":"x"}']);
-      sse(res, ["From the notes."]);
+      sseAnswer(res, ["From the notes."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -553,7 +555,7 @@ test("logs why a tool call was refused but not its arguments", async (t) => {
     (_body, res) => {
       requests += 1;
       if (requests === 1) return sseToolCall(res, "read_note", ['{"source":"/secret/sk-12345.md"}']);
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -572,7 +574,7 @@ test("logs a call to a tool that does not exist", async (t) => {
     (_body, res) => {
       requests += 1;
       if (requests === 1) return sseToolCall(res, "web_search", ["{}"]);
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -629,7 +631,7 @@ test("answers every call of a reply that asks for two notes at once, each under 
           { id: "call_b", name: "read_note", pieces: ['{"source":', '"reading.md"}'] },
         ]);
       }
-      sse(res, ["Both read."]);
+      sseAnswer(res, ["Both read."]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -662,7 +664,7 @@ test("runs at most three calls of a reply and tells the model about the rest", a
           Array.from({ length: 5 }, (_, i) => ({ id: `call_${i}`, name: "read_note", pieces: [args(i)] }))
         );
       }
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -694,7 +696,7 @@ test("does not send the same note twice in one request", async () => {
         ]);
       }
       if (requests.length === 2) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
-      sse(res, ["ok"]);
+      sseAnswer(res, ["ok"]);
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -743,7 +745,7 @@ test("reports the billed tokens of each round through onUsage", async () => {
   await withFakeOpenAI(
     (body, res) => {
       if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { usage: [900, 20] });
-      sse(res, ["Done."], { usage: [1500, 40] });
+      sseAnswer(res, ["Done."], { usage: [1500, 40] });
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
@@ -756,4 +758,74 @@ test("reports the billed tokens of each round through onUsage", async () => {
     }
   );
   assert.deepEqual(usage, [{ input: 900, output: 20 }, { input: 1500, output: 40 }]);
+});
+
+test("with notes, asks for the JSON answer format, streams only the answer text and returns the citations", async () => {
+  const requests = [];
+  let result;
+  const tokens = [];
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      sse(res, ['{"answer":"Back on', " Tues", 'day.","citations":[{"source":"lisbon-trip.md","section":null}]}']);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      result = await streamModel([{ role: "user", content: "when?" }], (t) => tokens.push(t), { notes: lisbon, readNote, configuration });
+    }
+  );
+  assert.deepEqual(requests[0].response_format, ANSWER_FORMAT);
+  assert.deepEqual(tokens, ["Back on", " Tues", "day."]);
+  assert.deepEqual(result, { cut: false, citations: [{ source: "lisbon-trip.md", section: null }] });
+});
+
+test("without notes the reply is plain text with no answer format and no citations", async () => {
+  let body;
+  let result;
+  await withFakeOpenAI(
+    (b, res) => {
+      body = b;
+      sse(res, ["Hi."]);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      result = await streamModel([{ role: "user", content: "hi" }], () => {}, { configuration });
+    }
+  );
+  assert.equal(body.response_format, undefined);
+  assert.deepEqual(result, { cut: false });
+});
+
+test("asks for the answer format again after a tool round and returns citations of the final reply", async () => {
+  const requests = [];
+  let result;
+  await withFakeOpenAI(
+    (body, res) => {
+      requests.push(body);
+      if (requests.length === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
+      sseAnswer(res, ["Tuesday."], { citations: [{ source: "lisbon-trip.md", section: null }] });
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      result = await streamModel([{ role: "user", content: "when?" }], () => {}, { notes: lisbon, readNote, configuration });
+    }
+  );
+  assert.deepEqual(requests.map((r) => r.response_format?.type), ["json_schema", "json_schema"]);
+  assert.deepEqual(result.citations, [{ source: "lisbon-trip.md", section: null }]);
+});
+
+test("a JSON answer cut at the length limit keeps its text and has no citations", async () => {
+  let result;
+  const tokens = [];
+  await withFakeOpenAI(
+    (_body, res) => {
+      sse(res, ['{"answer":"A long', " answer"], { finish: "length" });
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      result = await streamModel([{ role: "user", content: "when?" }], (t) => tokens.push(t), { notes: lisbon, readNote, configuration });
+    }
+  );
+  assert.equal(tokens.join(""), "A long answer");
+  assert.deepEqual(result, { cut: true, citations: [] });
 });

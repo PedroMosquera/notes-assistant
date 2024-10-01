@@ -56,6 +56,11 @@ export const sse = (res, deltas, { stall = false, finish = "stop", usage } = {})
   if (usage) res.write(usageChunk(usage));
 };
 
+// Streams a reply in the strict JSON answer format, the answer text in the
+// given pieces, so the tokens a test sees are exactly those pieces.
+export const sseAnswer = (res, deltas, { citations = [], ...options } = {}) =>
+  sse(res, ['{"answer":"', ...deltas.map((d) => JSON.stringify(d).slice(1, -1)), `","citations":${JSON.stringify(citations)}}`], options);
+
 // Streams tool calls the way the API does: for each call its id and name
 // first, then the arguments in pieces, and a finish reason of tool_calls.
 // calls is [{ name, pieces, id? }]. text is what the model writes before the
