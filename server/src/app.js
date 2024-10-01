@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import express from "express";
+import { verifyCitations } from "./citations.js";
 import { describeFailure } from "./failure.js";
 import { readyNotes } from "./knowledge-state.js";
 import { parseMessages } from "./messages.js";
@@ -78,9 +79,10 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         console.error("notes search failed:", describeFailure(err).code, `id=${req.id}`);
       }
     }
-    const counts = { reads: 0, tokens: 0, input: 0, output: 0 };
+    const counts = { reads: 0, tokens: 0, input: 0, output: 0, cited: 0, dropped: 0 };
+    const read = [];
     const logChat = (outcome) =>
-      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} in=${counts.input} out=${counts.output} outcome=${outcome} id=${req.id}`);
+      log(`chat messages=${messages.length} notes=${new Set(notes.map((n) => n.source)).size} reads=${counts.reads} tokens=${counts.tokens} in=${counts.input} out=${counts.output} cited=${counts.cited} dropped=${counts.dropped} outcome=${outcome} id=${req.id}`);
     if (abort.signal.aborted) return logChat("aborted");
     res.set({
       "Content-Type": "text/event-stream",
@@ -101,10 +103,15 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
       const result = await stream(messages, (token) => (counts.tokens += 1, send("token", { token })), {
         notes,
         readNote: knowledge?.readNote,
-        onRead: (source) => (counts.reads += 1, send("reading", { source })),
+        onRead: (source) => (counts.reads += 1, read.push(source), send("reading", { source })),
         onUsage: ({ input, output }) => ((counts.input += input), (counts.output += output)),
         signal: abort.signal,
       });
+      if (result?.citations) {
+        const { citations, dropped } = verifyCitations(result.citations, { notes, read });
+        Object.assign(counts, { cited: citations.length, dropped });
+        send("citations", { citations });
+      }
       send("done", result?.cut ? { cut: "length" } : {});
     } catch (err) {
       console.error("model call failed:", err.name, err.status ?? "", `id=${req.id}`);

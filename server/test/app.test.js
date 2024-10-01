@@ -580,7 +580,7 @@ test("makes no model call for a browser that left while the notes were searched,
     controller.abort();
     await chatLogged;
     assert.equal(streamed, 0);
-    assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=0 in=0 out=0 outcome=aborted"), lines.join("|"));
+    assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=0 in=0 out=0 cited=0 dropped=0 outcome=aborted"), lines.join("|"));
   } finally {
     server.closeAllConnections();
     server.close();
@@ -642,8 +642,8 @@ test("logs the outcome of each chat as counts, billed tokens and a code, never t
   }
   const chats = lines.filter((l) => l.startsWith("chat "));
   assert.deepEqual(chats, [
-    "chat messages=1 notes=2 reads=1 tokens=2 in=2400 out=17 outcome=ok",
-    "chat messages=1 notes=2 reads=0 tokens=0 in=0 out=0 outcome=rate_limit",
+    "chat messages=1 notes=2 reads=1 tokens=2 in=2400 out=17 cited=0 dropped=0 outcome=ok",
+    "chat messages=1 notes=2 reads=0 tokens=0 in=0 out=0 cited=0 dropped=0 outcome=rate_limit",
   ]);
   assert.ok(!lines.join("\n").match(/private|secret/));
 });
@@ -680,7 +680,7 @@ test("logs a chat the browser walked away from as aborted, not as a failure", { 
     server.closeAllConnections();
     server.close();
   }
-  assert.ok(lines.includes("chat messages=1 notes=0 reads=0 tokens=1 in=0 out=0 outcome=aborted"), lines.join("|"));
+  assert.ok(lines.includes("chat messages=1 notes=0 reads=0 tokens=1 in=0 out=0 cited=0 dropped=0 outcome=aborted"), lines.join("|"));
 });
 
 test("ends with done that says when the reply was cut at the length limit", async () => {
@@ -773,4 +773,72 @@ test("rounds the wait up to whole seconds, so it is never zero", async () => {
     server.closeAllConnections();
     server.close();
   }
+});
+
+test("sends only the citations of notes the model was given, before done, and drops invented ones", async () => {
+  await withServer(
+    async (_messages, onToken, { onRead }) => {
+      await onRead("b.md");
+      await onToken("Friday.");
+      return {
+        cut: false,
+        citations: [
+          { source: "a.md", section: "Flights" },
+          { source: "invented.md", section: null },
+          { source: "b.md", section: null },
+          { source: "a.md", section: "Made up" },
+        ],
+      };
+    },
+    async (post) => {
+      const res = await post({ messages: [user("when?")] });
+      assert.deepEqual(res.events.map((e) => e.event), ["sources", "reading", "token", "citations", "done"]);
+      assert.deepEqual(res.events[3].data, { citations: [{ source: "a.md", section: "Flights" }, { source: "b.md" }, { source: "a.md" }] });
+    },
+    async () => [{ source: "a.md", text: "alpha", heading: "Flights" }]
+  );
+});
+
+test("says an answer has no verified citations when none of them check out", async () => {
+  await withServer(
+    async (_messages, onToken) => {
+      await onToken("x");
+      return { cut: false, citations: [{ source: "invented.md", section: null }] };
+    },
+    async (post) => {
+      const res = await post({ messages: [user("when?")] });
+      assert.deepEqual(res.events.at(-2), { event: "citations", data: { citations: [] } });
+    },
+    async () => [{ source: "a.md", text: "alpha" }]
+  );
+});
+
+test("logs how many citations were kept and dropped", async () => {
+  const lines = [];
+  const stream = async (_messages, onToken) => {
+    await onToken("x");
+    return { cut: false, citations: [{ source: "a.md", section: null }, { source: "x.md", section: null }, { source: "y.md", section: null }] };
+  };
+  const knowledge = { noteCount: 1, search: async () => [{ source: "a.md", text: "alpha" }] };
+  const server = createApp({ stream, knowledge, log: (line) => lines.push(withoutId(line)) }).listen(0);
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("q")] }),
+    });
+    await res.text();
+    await new Promise((r) => setTimeout(r, 50));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  assert.ok(lines.includes("chat messages=1 notes=1 reads=0 tokens=1 in=0 out=0 cited=1 dropped=2 outcome=ok"), lines.join("|"));
+});
+
+test("sends no citations event for a plain chat answer", async () => {
+  await withServer(reply("hi"), async (post) => {
+    const res = await post({ messages: [user("hi")] });
+    assert.deepEqual(res.events.map((e) => e.event), ["token", "done"]);
+  });
 });

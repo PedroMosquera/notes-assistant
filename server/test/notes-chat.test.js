@@ -65,7 +65,7 @@ async function ask(notesDir, question, respond = replyOk) {
 
 test("a question about a note reaches the model with that note and names it as a source", async () => {
   const { sentToModel, events } = await ask(sampleNotes, "When do we fly to Lisbon?");
-  assert.deepEqual(events.map((e) => e.event), ["sources", "token", "done"]);
+  assert.deepEqual(events.map((e) => e.event), ["sources", "token", "citations", "done"]);
   assert.equal(events[0].data.sources[0], "lisbon-trip.md");
   assert.equal(sentToModel[0].role, "system");
   assert.match(sentToModel[0].content, /<note source="lisbon-trip\.md" section="Lisbon trip">/);
@@ -94,10 +94,15 @@ test("a note that tries to give instructions stays inside one escaped note block
 test("the model reads a whole note: the browser gets sources, reading, tokens and the note reaches the model", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
-    sseAnswer(res, ["Back on ", "Tuesday"]);
+    const citations = [
+      { source: "lisbon-trip.md", section: "Lisbon trip" },
+      { source: "secret-plans.md", section: null },
+    ];
+    sseAnswer(res, ["Back on ", "Tuesday"], { citations });
     res.end("data: [DONE]\n\n");
   });
-  assert.deepEqual(events.map((e) => e.event), ["sources", "reading", "token", "token", "done"]);
+  assert.deepEqual(events.map((e) => e.event), ["sources", "reading", "token", "token", "citations", "done"]);
+  assert.deepEqual(events[4].data, { citations: [{ source: "lisbon-trip.md", section: "Lisbon trip" }] });
   assert.equal(events[0].data.sources[0], "lisbon-trip.md");
   assert.deepEqual(events[1].data, { source: "lisbon-trip.md" });
   assert.equal(requests.length, 2);
@@ -137,7 +142,7 @@ test("a read_note call for a file outside the notes folder leaks nothing and sen
     sseAnswer(res, ["I could not read that."]);
     res.end("data: [DONE]\n\n");
   });
-  assert.deepEqual(events.map((e) => e.event), ["sources", "token", "done"]);
+  assert.deepEqual(events.map((e) => e.event), ["sources", "token", "citations", "done"]);
   const answer = requests[1].messages.at(-1).content;
   assert.ok(!answer.includes("notes-chat") && !answer.includes("workspaces"));
 });
