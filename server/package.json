@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@langchain/core": "0.3.4",
-    "@langchain/openai": "0.3.0",
+    "@langchain/openai": "0.3.4",
     "@langchain/textsplitters": "0.1.0",
     "dotenv": "16.4.5",
     "express": "4.21.0",
