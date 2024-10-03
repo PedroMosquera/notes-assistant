@@ -106,6 +106,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         onRead: (source) => (counts.reads += 1, read.push(source), send("reading", { source })),
         onUsage: ({ input, output }) => ((counts.input += input), (counts.output += output)),
         signal: abort.signal,
+        requestId: req.id,
       });
       if (result?.citations) {
         const { citations, dropped } = verifyCitations(result.citations, { notes, read });

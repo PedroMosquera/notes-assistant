@@ -842,3 +842,20 @@ test("sends no citations event for a plain chat answer", async () => {
     assert.deepEqual(res.events.map((e) => e.event), ["token", "done"]);
   });
 });
+
+test("hands the model call the request id, so its own log lines can carry it", async () => {
+  let seen;
+  const server = createApp({ stream: async (_m, onToken, options) => ((seen = options.requestId), onToken("ok")) }).listen(0);
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+    });
+    await res.text();
+    assert.equal(seen, res.headers.get("x-request-id"));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

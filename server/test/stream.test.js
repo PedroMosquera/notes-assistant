@@ -561,11 +561,11 @@ test("logs why a tool call was refused but not its arguments", async (t) => {
       res.end("data: [DONE]\n\n");
     },
     async (configuration) => {
-      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, readNote, configuration });
+      await streamModel([{ role: "user", content: "hi" }], () => {}, { notes: lisbon, readNote, configuration, requestId: "ab12cd34" });
     }
   );
   const line = logged.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
-  assert.match(line, /tool call refused: no such note/);
+  assert.match(line, /^tool call refused: no such note id=ab12cd34$/);
   assert.ok(!line.includes("sk-12345"));
 });
 

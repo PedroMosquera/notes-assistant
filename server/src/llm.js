@@ -73,7 +73,8 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
 
 // maxRetries is 0 because langchain retries every error, 401 included, with
 // backoff that keeps a bad key spinning for about a minute.
-async function runConversation(messages, onToken, { notes, readNote, onRead, onUsage, configuration, signal }) {
+async function runConversation(messages, onToken, { notes, readNote, onRead, onUsage, requestId, configuration, signal }) {
+  const tag = requestId ? [`id=${requestId}`] : [];
   const chat = new ChatOpenAI({
     modelName: "gpt-4o-mini-2024-07-18",
     temperature: 0.2,
@@ -131,7 +132,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     if (calls.some((call) => call.function?.name !== READ_NOTE.name)) {
       // The name is the model's invention, and the API rejects an assistant
       // message whose tool name is not valid, so the calls are not echoed back.
-      console.error("tool call refused: unknown tool");
+      console.error("tool call refused: unknown tool", ...tag);
       conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
       roundsLeft = 0;
       continue;
@@ -149,7 +150,7 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
       }
       executed += 1;
       if (result.source) alreadyRead.add(result.source);
-      if (result.reason) console.error("tool call refused:", result.reason);
+      if (result.reason) console.error("tool call refused:", result.reason, ...tag);
       if (result.source) await onRead?.(result.source);
       results.push(new ToolMessage(result.text, call.id));
     }
