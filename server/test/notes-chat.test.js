@@ -24,8 +24,13 @@ const replyOk = (requests, res) => {
   res.end("data: [DONE]\n\n");
 };
 
-async function ask(notesDir, question, respond = replyOk) {
-  const knowledge = await loadKnowledge(notesDir, new WordEmbeddings());
+async function ask(notesDir, question, respond = replyOk, { onlySearch } = {}) {
+  const loaded = await loadKnowledge(notesDir, new WordEmbeddings());
+  // onlySearch keeps the search results to one note, so a test can tell the
+  // notes that were searched from those that were only read.
+  const knowledge = onlySearch
+    ? { ...loaded, search: async (q) => (await loaded.search(q)).filter((n) => n.source === onlySearch) }
+    : loaded;
   const requests = [];
   let sentToModel;
   let events;
@@ -134,6 +139,21 @@ test("a note whose path has quotes and angle brackets can be read under the name
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test("a note the model read in full can be cited even though the search did not return it, and only while it was read", async () => {
+  const { events } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
+    if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"sourdough.md"}']);
+    sseAnswer(res, ["Tuesday."], {
+      citations: [
+        { source: "sourdough.md", section: null },
+        { source: "reading.md", section: null },
+      ],
+    });
+    res.end("data: [DONE]\n\n");
+  }, { onlySearch: "lisbon-trip.md" });
+  assert.deepEqual(events[0].data.sources, ["lisbon-trip.md"]);
+  assert.deepEqual(events.find((e) => e.event === "citations").data, { citations: [{ source: "sourdough.md" }] });
 });
 
 test("a read_note call for a file outside the notes folder leaks nothing and sends no reading event", async () => {
