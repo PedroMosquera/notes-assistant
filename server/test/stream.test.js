@@ -250,6 +250,7 @@ test("echoes every call the model made, one that is not JSON with empty argument
         return sseToolCalls(res, [
           { id: "c1", name: "read_note", pieces: ['{"source":"lisbon-trip.md"}'] },
           { id: "c2", name: "read_note", pieces: ["not json"] },
+          { id: "c3", name: "read_note", pieces: ['["a.md"]'] },
         ]);
       }
       sseAnswer(res, ["Tuesday"]);
@@ -262,6 +263,7 @@ test("echoes every call the model made, one that is not JSON with empty argument
   assert.deepEqual(requests[1].messages[2].tool_calls.map((c) => [c.id, c.function.arguments]), [
     ["c1", '{"source":"lisbon-trip.md"}'],
     ["c2", "{}"],
+    ["c3", '["a.md"]'],
   ]);
   assert.equal(warn.mock.callCount(), 0, warn.mock.calls.map((c) => c.arguments.join(" ")).join("|"));
 });

@@ -42,7 +42,7 @@ function echoCall({ id, function: fn }) {
   } catch {
     args = {};
   }
-  return { id, name: fn.name, args: args && typeof args === "object" && !Array.isArray(args) ? args : {}, type: "tool_call" };
+  return { id, name: fn.name, args, type: "tool_call" };
 }
 
 // Streams the answer through onToken and resolves to { cut }, true when the
