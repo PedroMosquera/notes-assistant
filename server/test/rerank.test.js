@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lexicalScore, queryTerms } from "../src/rerank.js";
+import { lexicalScore, nearDuplicate, queryTerms } from "../src/rerank.js";
 
 test("query terms are lower case words without stopwords or short words", () => {
   assert.deepEqual(queryTerms("How do I reset the Router password?"), ["reset", "router", "password"]);
@@ -21,4 +21,28 @@ test("the score is the share of query terms the text contains as whole words", (
 
 test("a query with no usable terms scores nothing", () => {
   assert.equal(lexicalScore([], "anything at all"), 0);
+});
+
+const base = "feed the sourdough starter every morning with equal parts flour and water then bake the loaf in a dutch oven at high heat";
+
+test("texts that differ by a word or two in many are near duplicates", () => {
+  assert.equal(nearDuplicate(base, base.replace("high", "very high")), true);
+  assert.equal(nearDuplicate(base, `${base}\n\n`), true);
+  assert.equal(nearDuplicate(base, base.toUpperCase()), true);
+});
+
+test("short texts and texts about different things are not near duplicates", () => {
+  assert.equal(nearDuplicate("Flight on May 12", "Flight on May 13"), false);
+  assert.equal(nearDuplicate(base, "Plant tomatoes and basil after the last frost."), false);
+  assert.equal(nearDuplicate("", ""), false);
+});
+
+test("texts that share most but not nearly all words are kept apart", () => {
+  const a = "one two three four five six seven eight nine ten";
+  assert.equal(nearDuplicate(a, "one two three four five six seven eight nine eleven twelve"), false);
+  assert.equal(nearDuplicate(a, "one two three four five six alpha beta gamma delta"), false);
+});
+
+test("a text of fewer than eight words is never a near duplicate, even of itself", () => {
+  assert.equal(nearDuplicate("trip dates and the budget", "trip dates and the budget"), false);
 });

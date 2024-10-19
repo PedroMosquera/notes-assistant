@@ -146,3 +146,17 @@ test("one note gives at most three chunks, so a long note does not crowd out the
   assert.equal(chunks.length, 5);
   assert.ok(chunks.some((c) => c.source === "b-short.md") && chunks.some((c) => c.source === "c-short.md"));
 });
+
+test("a copy of a chunk with a word changed is sent once", async () => {
+  const text = "Feed the sourdough starter every morning with equal parts flour and water, then bake the loaf in a Dutch oven at high heat.";
+  const index = await buildIndex(
+    [
+      { source: "a-copy.md", text: text.replace("high", "very high") },
+      { source: "b-original.md", text },
+      { source: "c-other.md", text: "Plant tomatoes and basil after the last frost." },
+    ],
+    new WordEmbeddings()
+  );
+  const chunks = await retrieve(index, "sourdough starter", 3);
+  assert.equal(chunks.filter((c) => /sourdough/.test(c.text)).length, 1);
+});
