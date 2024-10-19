@@ -85,3 +85,48 @@ test("the same text in two notes is sent once, so a copy does not use up the bud
   assert.equal(chunks.filter((c) => c.text === text).length, 1);
   assert.equal(chunks.length, 2);
 });
+
+// Vectors are chosen so the cosine order is known: the question points along
+// the first axis.
+function fixedEmbeddings(vectors) {
+  return {
+    embedQuery: async () => [1, 0],
+    embedDocuments: async (texts) => texts.map((t) => vectors[t]),
+  };
+}
+
+test("a chunk with the question's own words moves ahead of a slightly closer one", async () => {
+  const exact = "Router password is on the sticker.";
+  const close = "Network notes and other words.";
+  const index = await buildIndex(
+    [
+      { source: "a.md", text: close },
+      { source: "b.md", text: exact },
+    ],
+    fixedEmbeddings({ [exact]: [0.9, 0.436], [close]: [0.95, 0.312] })
+  );
+  const chunks = await retrieve(index, "router password", 2);
+  assert.deepEqual(chunks.map((c) => c.source), ["b.md", "a.md"]);
+});
+
+test("words alone do not beat a clearly closer chunk", async () => {
+  const exact = "Router password is on the sticker.";
+  const close = "Network notes and other words.";
+  const index = await buildIndex(
+    [
+      { source: "a.md", text: close },
+      { source: "b.md", text: exact },
+    ],
+    fixedEmbeddings({ [exact]: [0.5, 0.866], [close]: [0.95, 0.312] })
+  );
+  const chunks = await retrieve(index, "router password", 2);
+  assert.deepEqual(chunks.map((c) => c.source), ["a.md", "b.md"]);
+});
+
+test("a chunk outside the closest k can come in on its words", async () => {
+  const texts = ["alpha one", "alpha two", "alpha three", "router password list"];
+  const vectors = { "alpha one": [1, 0], "alpha two": [0.99, 0.14], "alpha three": [0.98, 0.2], "router password list": [0.92, 0.392] };
+  const index = await buildIndex(texts.map((text, i) => ({ source: `n${i}.md`, text })), fixedEmbeddings(vectors));
+  const [first] = await retrieve(index, "router password", 1);
+  assert.equal(first.source, "n3.md");
+});

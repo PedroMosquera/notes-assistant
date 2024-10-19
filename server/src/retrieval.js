@@ -1,5 +1,6 @@
 import { MemoryVectorStore } from "langchain/vectorstores/memory";
 import { chunkNotes } from "./chunks.js";
+import { lexicalScore, queryTerms } from "./rerank.js";
 
 export async function buildIndex(notes, embeddings) {
   const docs = await chunkNotes(notes);
@@ -13,16 +14,28 @@ export async function buildIndex(notes, embeddings) {
 
 export const chunkCount = (index) => index.memoryVectors.length;
 
-// Returns up to k chunks closest to the query as [{ source, text, heading }], best
-// first, stopping before the note text passes maxChars. The best chunk is
-// always kept, so a long one cannot leave the model with nothing. A chunk whose
-// text was already returned (a copied note) is left out.
+const LEXICAL_WEIGHT = 0.1;
+const MIN_CANDIDATES = 20;
+
+// Returns up to k chunks as [{ source, text, heading }], best first, stopping
+// before the note text passes maxChars. The best chunk is always kept, so a
+// long one cannot leave the model with nothing. A chunk whose text was already
+// returned (a copied note) is left out. The closest chunks by embedding are
+// reordered by adding a small bonus for the question's own words, so an exact
+// name or code outranks a vaguely similar chunk, but words alone never beat a
+// clearly closer one.
 export async function retrieve(index, query, k = 6, maxChars = 4000) {
-  const docs = await index.similaritySearch(query, k);
+  const terms = queryTerms(query);
+  const found = await index.similaritySearchWithScore(query, Math.max(k * 3, MIN_CANDIDATES));
+  const docs = found
+    .map(([d, cosine]) => ({ d, score: cosine + LEXICAL_WEIGHT * lexicalScore(terms, `${d.metadata.heading ?? ""}\n${d.pageContent}`) }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ d }) => d);
   const chunks = [];
   let used = 0;
   const seen = new Set();
   for (const d of docs) {
+    if (chunks.length === k) break;
     if (seen.has(d.pageContent)) continue;
     seen.add(d.pageContent);
     used += d.pageContent.length;
