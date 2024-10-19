@@ -16,11 +16,13 @@ export const chunkCount = (index) => index.memoryVectors.length;
 
 const LEXICAL_WEIGHT = 0.1;
 const MIN_CANDIDATES = 20;
+const MAX_PER_NOTE = 3;
 
 // Returns up to k chunks as [{ source, text, heading }], best first, stopping
 // before the note text passes maxChars. The best chunk is always kept, so a
 // long one cannot leave the model with nothing. A chunk whose text was already
-// returned (a copied note) is left out. The closest chunks by embedding are
+// returned (a copied note) is left out, and one note gives at most three
+// chunks (read_note is for the rest). The closest chunks by embedding are
 // reordered by adding a small bonus for the question's own words, so an exact
 // name or code outranks a vaguely similar chunk, but words alone never beat a
 // clearly closer one.
@@ -34,10 +36,12 @@ export async function retrieve(index, query, k = 6, maxChars = 4000) {
   const chunks = [];
   let used = 0;
   const seen = new Set();
+  const perNote = new Map();
   for (const d of docs) {
     if (chunks.length === k) break;
-    if (seen.has(d.pageContent)) continue;
+    if (seen.has(d.pageContent) || (perNote.get(d.metadata.source) ?? 0) >= MAX_PER_NOTE) continue;
     seen.add(d.pageContent);
+    perNote.set(d.metadata.source, (perNote.get(d.metadata.source) ?? 0) + 1);
     used += d.pageContent.length;
     if (chunks.length > 0 && used > maxChars) break;
     chunks.push({ source: d.metadata.source, text: d.pageContent, heading: d.metadata.heading });
