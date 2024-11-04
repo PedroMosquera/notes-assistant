@@ -49,7 +49,7 @@ export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batc
   return {
     embedQuery: (text) => embeddings.embedQuery(text),
     async flush() {
-      if (unwritten === 0) return;
+      if (unwritten === 0) return writing.catch(() => {});
       unwritten = 0;
       await save(cache);
     },
@@ -64,7 +64,10 @@ export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batc
         try {
           vectors = await embeddings.embedDocuments(batch);
         } catch (err) {
-          if (unwritten > 0) await save(cache);
+          if (unwritten > 0) {
+            unwritten = 0;
+            await save(cache);
+          }
           throw err;
         }
         batch.forEach((t, j) => (cache[keyFor(model, t)] = vectors[j]));
@@ -77,6 +80,9 @@ export function cachedEmbeddings(embeddings, file, model, { log = () => {}, batc
       // Keep only what this call asked for, so edited or deleted notes do not
       // leave old vectors in the file forever.
       const kept = Object.fromEntries(texts.map((t) => [keyFor(model, t), cache[keyFor(model, t)]]));
+      // Nothing is left to flush: cache still holds the dropped vectors, and a
+      // flush must not write them back over this file.
+      unwritten = 0;
       await save(kept);
       return texts.map((t) => kept[keyFor(model, t)]);
     },

@@ -169,3 +169,30 @@ test("flush writes the batches embedded so far while a later one is still out", 
     assert.deepEqual(again.calls, []);
   });
 });
+
+test("a flush after indexing does not bring back vectors for text that was dropped", async () => {
+  await withCacheFile(async (file) => {
+    const cached = cachedEmbeddings(new WordEmbeddings(), file, "m1", { batchSize: 1 });
+    await cached.embedDocuments(["one", "two", "three"]);
+    await cached.embedDocuments(["one", "four"]);
+    await cached.flush();
+    assert.equal(Object.keys(JSON.parse(await fs.readFile(file, "utf8")).vectors).length, 2);
+  });
+});
+
+test("flush waits for the final write that is still under way", async (t) => {
+  await withCacheFile(async (file) => {
+    const cached = cachedEmbeddings(new WordEmbeddings(), file, "m1");
+    const write = fs.writeFile;
+    let written = false;
+    let flushed;
+    t.mock.method(fs, "writeFile", async (target, data) => {
+      setImmediate(() => (flushed = cached.flush().then(() => written)));
+      await new Promise((r) => setTimeout(r, 30));
+      await write(target, data);
+      written = true;
+    });
+    await cached.embedDocuments(["one"]);
+    assert.equal(await flushed, true);
+  });
+});
