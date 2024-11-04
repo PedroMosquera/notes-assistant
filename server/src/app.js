@@ -53,7 +53,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     if (!allowed.ok) {
       const seconds = Math.ceil(allowed.retryAfterMs / 1000);
       res.set("Retry-After", String(seconds));
-      return res.status(429).json({ error: `Too many messages. Try again in ${seconds} seconds.` });
+      return res.status(429).json({ error: `Too many messages. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.` });
     }
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error });

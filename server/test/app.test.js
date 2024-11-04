@@ -764,11 +764,11 @@ test("limits chat to 20 requests a minute by default", async () => {
 });
 
 test("rounds the wait up to whole seconds, so it is never zero", async () => {
-  const server = createApp({ stream: reply("ok"), limiter: () => ({ ok: false, retryAfterMs: 1500 }) }).listen(0);
+  const server = createApp({ stream: reply("ok"), limiter: () => ({ ok: false, retryAfterMs: 400 }) }).listen(0);
   try {
     const res = await fetch(`http://localhost:${server.address().port}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    assert.equal(res.headers.get("retry-after"), "2");
-    assert.equal((await res.json()).error, "Too many messages. Try again in 2 seconds.");
+    assert.equal(res.headers.get("retry-after"), "1");
+    assert.equal((await res.json()).error, "Too many messages. Try again in 1 second.");
   } finally {
     server.closeAllConnections();
     server.close();
