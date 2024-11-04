@@ -18,12 +18,12 @@ function searchQuery(messages) {
     .join("\n");
 }
 
-// notes is { state, knowledge } and may change while the server runs. A
-// knowledge that is already loaded can be passed on its own.
 // Twenty a minute is more than anyone types, and each chat can be four billed
 // model requests.
 const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
 
+// notes is { state, knowledge } and may change while the server runs. A
+// knowledge that is already loaded can be passed on its own.
 export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit() }) {
   const app = express();
   // The id ties a browser's failed reply to the server's lines about it.
