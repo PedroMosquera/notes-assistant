@@ -26,7 +26,7 @@ const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
 // knowledge that is already loaded can be passed on its own.
 export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit() }) {
   const app = express();
-  // The id ties a browser's failed reply to the server's lines about it.
+  // The id ties a failed reply, whose text shows it, to the server's lines about it.
   app.use((req, res, next) => {
     const started = Date.now();
     req.id = randomUUID().slice(0, 8);

@@ -77,3 +77,19 @@ test("the server's own rate limit shows its text and offers Retry, also without 
   assert.equal(bare.retry, true);
   assert.match(bare.text, /Too many/);
 });
+
+test("a refused request carries the server's request id into the shown text", async () => {
+  const res = new Response(JSON.stringify({ error: "The conversation is too long." }), { status: 400, headers: { "X-Request-Id": "ab12cd34" } });
+  const shown = describeError(await errorFromResponse(res));
+  assert.deepEqual(shown, { text: "The conversation is too long. (Reference ab12cd34.)", retry: false });
+});
+
+test("an error event of the reply carries the request id too, also with a fixed advice added", () => {
+  const shown = describeError(new ServerError("The server's OpenAI key was rejected.", "auth", "ab12cd34"));
+  assert.match(shown.text, /Retrying will not help until the key is fixed on the server\. \(Reference ab12cd34\.\)$/);
+});
+
+test("the id is left out when the response has none", async () => {
+  const res = new Response("<html>", { status: 502 });
+  assert.ok(!describeError(await errorFromResponse(res)).text.includes("Reference"));
+});

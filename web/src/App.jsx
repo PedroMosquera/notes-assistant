@@ -90,7 +90,7 @@ export default function App() {
       if (!res.ok) throw await errorFromResponse(res);
       for await (const { event, data } of readChatEvents(res.body)) {
         if (id !== conversation.current) return;
-        if (event === "error") throw new ServerError(data.error, data.code);
+        if (event === "error") throw new ServerError(data.error, data.code, res.headers.get("x-request-id") ?? undefined);
         setMessages((prev) => {
           const last = prev[prev.length - 1];
           const next = applyEvent(last, { event, data });
