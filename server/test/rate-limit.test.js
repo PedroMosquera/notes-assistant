@@ -49,3 +49,14 @@ test("frees every request that has left the window, not one at a time", () => {
   c.t += 5000;
   assert.deepEqual([take().ok, take().ok], [true, true]);
 });
+
+test("by default the wait does not follow the wall clock, which can be set back", (t) => {
+  let wall = 1_700_000_000_000;
+  t.mock.method(Date, "now", () => wall);
+  const take = createLimiter({ limit: 1, windowMs: 1000 });
+  assert.equal(take().ok, true);
+  wall -= 3_600_000;
+  const refused = take();
+  assert.equal(refused.ok, false);
+  assert.ok(refused.retryAfterMs <= 1000, String(refused.retryAfterMs));
+});
