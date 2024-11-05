@@ -601,7 +601,6 @@ test("tags the request line, the chat line and the response with one id per requ
       await res.text();
       ids.push(res.headers.get("x-request-id"));
     }
-    await new Promise((r) => setTimeout(r, 50));
   } finally {
     server.closeAllConnections();
     server.close();
@@ -635,7 +634,6 @@ test("logs the outcome of each chat as counts, billed tokens and a code, never t
   try {
     await chat("my private question");
     await chat("fail");
-    await new Promise((r) => setTimeout(r, 50));
   } finally {
     server.closeAllConnections();
     server.close();
@@ -828,7 +826,6 @@ test("logs how many citations were kept and dropped", async () => {
       body: JSON.stringify({ messages: [user("q")] }),
     });
     await res.text();
-    await new Promise((r) => setTimeout(r, 50));
   } finally {
     server.closeAllConnections();
     server.close();
