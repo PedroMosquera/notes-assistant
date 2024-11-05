@@ -21,7 +21,7 @@ export function verifyCitations(cited, { notes = [], read = [] }) {
       dropped += 1;
       continue;
     }
-    const shown = section !== null && sections.get(source).has(section);
+    const shown = sections.get(source).has(section);
     const key = JSON.stringify([source, shown ? section : null]);
     if (seen.has(key)) continue;
     seen.add(key);
