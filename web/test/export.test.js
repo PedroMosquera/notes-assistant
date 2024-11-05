@@ -118,3 +118,9 @@ test("indented headings and setext underlines in a message cannot pass for a tur
   assert.deepEqual(found, ["# Notes chat, 2024-02-26", "## You", "## Assistant"]);
   assert.match(text, /^    ## code, not a heading$/m);
 });
+
+test("a thematic break after a blank line is left as the writer made it", () => {
+  const text = conversationMarkdown([{ role: "assistant", content: "Part one.\n\n---\n\nPart two." }], day);
+  assert.match(text, /\n\n---\n\n/);
+  assert.ok(!text.includes("\\---"));
+});
