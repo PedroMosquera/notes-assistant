@@ -6,8 +6,22 @@ const pad = (n) => String(n).padStart(2, "0");
 const localDay = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 // The export uses level 1 and 2 headings for its title and turns, so a line
-// of a message that starts one is escaped. Deeper headings in a reply stay.
-const escapeTurnHeadings = (text) => text.replace(/^(#{1,2}\s)/gm, "\\$1");
+// of a message that reads as one is escaped: an ATX heading (up to three
+// spaces of indent) or the === and --- underline of a setext heading. Deeper
+// headings in a reply stay.
+const ATX = /^( {0,3})(#{1,2}(?:\s|$))/;
+const UNDERLINE = /^( {0,3})((?:=+|-+)\s*$)/;
+
+function escapeTurnHeadings(text) {
+  const lines = text.split("\n");
+  return lines
+    .map((line, i) => {
+      if (ATX.test(line)) return line.replace(ATX, "$1\\$2");
+      if (i > 0 && lines[i - 1].trim() !== "" && !UNDERLINE.test(lines[i - 1])) return line.replace(UNDERLINE, "$1\\$2");
+      return line;
+    })
+    .join("\n");
+}
 
 export function conversationMarkdown(messages, date) {
   const parts = [`# Notes chat, ${localDay(date)}`];
