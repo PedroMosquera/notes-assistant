@@ -120,6 +120,16 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     if (usage) onUsage?.({ input: usage.input_tokens, output: usage.output_tokens });
     const calls = offer ? reply?.additional_kwargs.tool_calls ?? [] : [];
     if (calls.length === 0) {
+      // The reader above follows the first "answer" key it meets and only
+      // plain spelling, while JSON.parse takes the last and decodes escapes.
+      // What is shown must be the answer the citations belong to.
+      const parsed = structured ? parseAnswer(reply.content).answer : "";
+      if (parsed && parsed !== shown) {
+        if (!parsed.startsWith(shown)) throw new Error("The model's answer could not be read.");
+        const separator = tokens === 0 && wroteBefore ? "\n\n" : "";
+        tokens += 1;
+        await onToken(separator + parsed.slice(shown.length));
+      }
       // An empty answer, or only words before a tool call, would otherwise
       // end with done and nothing that answers the question.
       if (tokens === 0) throw new Error("The model returned no text.");

@@ -844,3 +844,42 @@ test("streams a refusal of the JSON answer as the reply text, with no citations"
   assert.deepEqual(tokens, ["I can't ", "help with that."]);
   assert.deepEqual(result, { cut: false, citations: [] });
 });
+
+async function answerFrom(pieces) {
+  const tokens = [];
+  let result;
+  let error;
+  await withFakeOpenAI(
+    (_body, res) => {
+      sse(res, pieces);
+      res.end("data: [DONE]\n\n");
+    },
+    async (configuration) => {
+      try {
+        result = await streamModel([{ role: "user", content: "when?" }], (t) => tokens.push(t), { notes: lisbon, readNote, configuration });
+      } catch (err) {
+        error = err;
+      }
+    }
+  );
+  return { tokens, result, error };
+}
+
+test("an answer whose key is written with an escape is still shown, from the parsed reply", async () => {
+  const { tokens, result, error } = await answerFrom(['{"\\u0061nswer":"Back on', ' Tuesday.","citations":[]}']);
+  assert.equal(error, undefined);
+  assert.equal(tokens.join(""), "Back on Tuesday.");
+  assert.deepEqual(result, { cut: false, citations: [] });
+});
+
+test("the rest of the parsed answer is added when the reader showed only part of it", async () => {
+  const { tokens, error } = await answerFrom(['{"answer":"Back on ', 'Tuesday","answer":"Back on Tuesday, late.","citations":[]}']);
+  assert.equal(error, undefined);
+  assert.equal(tokens.join(""), "Back on Tuesday, late.");
+});
+
+test("a reply whose shown text is not the answer it parses to fails instead of citing the wrong text", async () => {
+  const { tokens, error } = await answerFrom(['{"answer":"First draft.","answer":"Final answer.","citations":[]}']);
+  assert.equal(tokens.join(""), "First draft.");
+  assert.match(error?.message ?? "", /could not be read/);
+});
