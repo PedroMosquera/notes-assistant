@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadKnowledge } from "../src/knowledge.js";
+import { cachedEmbeddings } from "../src/embedding-cache.js";
+import { loadKnowledge, reloadKnowledge } from "../src/knowledge.js";
 import { WordEmbeddings } from "./helpers/word-embeddings.js";
 
 const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url));
@@ -46,4 +47,60 @@ test("readNote takes the name the model was shown, and refuses names that collid
   assert.equal(knowledge.readNote("plain.md"), "plain note");
   assert.equal(knowledge.readNote("a_b.md"), undefined);
   assert.equal(knowledge.readNote('a"b.md'), undefined);
+});
+
+async function withNotesFolder(files, fn) {
+  const dir = await mkdtemp(path.join(tmpdir(), "notes-"));
+  for (const [name, text] of Object.entries(files)) await writeFile(path.join(dir, name), text);
+  const cache = path.join(dir, "..", `${path.basename(dir)}-cache.json`);
+  try {
+    await fn(dir, cache);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(cache, { force: true });
+  }
+}
+
+test("reloading an unchanged folder keeps the index and embeds nothing", async () => {
+  await withNotesFolder({ "a.md": "alpha text", "b.md": "beta text" }, async (dir, cache) => {
+    const inner = new WordEmbeddings();
+    const embeddings = cachedEmbeddings(inner, cache, "m1");
+    const first = await loadKnowledge(dir, embeddings);
+    const { knowledge, changes } = await reloadKnowledge(dir, embeddings, first);
+    assert.equal(knowledge, first);
+    assert.deepEqual(changes, { added: [], changed: [], removed: [] });
+    assert.deepEqual(inner.calls, [2]);
+  });
+});
+
+test("reloading after an edit, an addition and a removal finds the new text and embeds only what changed", async () => {
+  await withNotesFolder({ "a.md": "alpha text", "b.md": "beta text", "c.md": "gamma text" }, async (dir, cache) => {
+    const inner = new WordEmbeddings();
+    const embeddings = cachedEmbeddings(inner, cache, "m1");
+    const first = await loadKnowledge(dir, embeddings);
+    await writeFile(path.join(dir, "a.md"), "alpha changed zebra");
+    await writeFile(path.join(dir, "d.md"), "delta text");
+    await rm(path.join(dir, "c.md"));
+    const { knowledge, changes } = await reloadKnowledge(dir, embeddings, first);
+    assert.deepEqual(changes, { added: ["d.md"], changed: ["a.md"], removed: ["c.md"] });
+    assert.deepEqual(inner.calls, [3, 2]);
+    assert.equal(knowledge.noteCount, 3);
+    assert.equal((await knowledge.search("zebra", 1))[0].source, "a.md");
+    assert.equal(knowledge.readNote("c.md"), undefined);
+    assert.equal(knowledge.readNote("d.md"), "delta text");
+    assert.equal(first.readNote("c.md"), "gamma text");
+  });
+});
+
+test("any one kind of change alone is enough to rebuild", async () => {
+  await withNotesFolder({ "a.md": "alpha text", "b.md": "beta text" }, async (dir, cache) => {
+    const embeddings = cachedEmbeddings(new WordEmbeddings(), cache, "m1");
+    let current = await loadKnowledge(dir, embeddings);
+    for (const act of [() => writeFile(path.join(dir, "a.md"), "alpha edited"), () => writeFile(path.join(dir, "c.md"), "new"), () => rm(path.join(dir, "b.md"))]) {
+      await act();
+      const { knowledge } = await reloadKnowledge(dir, embeddings, current);
+      assert.notEqual(knowledge, current);
+      current = knowledge;
+    }
+  });
 });
