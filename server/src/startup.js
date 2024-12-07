@@ -14,3 +14,16 @@ export function listenFailure(err, port) {
   if (err?.code === "EACCES") return `Port ${port} needs more rights than this user has. Set PORT in .env to a number above 1023.`;
   return null;
 }
+
+// Settings that cannot work at all, one sentence each, so a typo in .env is
+// one readable line at startup and not a stack trace from listen. An empty
+// value counts as not set.
+export function configProblems(env) {
+  const problems = [];
+  const port = env.PORT?.trim();
+  if (port && !(/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535)) {
+    problems.push(`PORT must be a whole number from 1 to 65535, not "${port.slice(0, 20)}".`);
+  }
+  if (env.NOTES_DIR && !env.NOTES_DIR.trim()) problems.push("NOTES_DIR is set but empty. Give it a folder or remove it.");
+  return problems;
+}

@@ -14,10 +14,15 @@ const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
-const { listenFailure, setupLines } = await import("./startup.js");
+const { configProblems, listenFailure, setupLines } = await import("./startup.js");
 
 const SEARCH_TIMEOUT_MS = 15_000;
 
+const problems = configProblems(process.env);
+if (problems.length > 0) {
+  for (const problem of problems) console.error(problem);
+  process.exit(1);
+}
 for (const line of setupLines(process.env)) console.log(line);
 
 let embeddings = null;
@@ -45,7 +50,7 @@ const notes = reload
     })
   : readyNotes(null);
 
-const port = process.env.PORT || 3001;
+const port = Number(process.env.PORT?.trim() || 3001);
 const app = createApp({ stream: streamModel, notes, reload, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS });
 const server = await listenLocal(createHttpServer(app), port).catch((err) => {
   const reason = listenFailure(err, port);
