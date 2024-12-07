@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeNotes, emptyThreadText, nextPollDelay } from "../src/notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, nextPollDelay } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -49,4 +49,30 @@ test("the empty conversation says what to ask, depending on whether notes are th
   for (const info of [{ state: "off", noteCount: 0 }, { state: "failed", noteCount: 0 }, { state: "ready", noteCount: 0 }, null]) {
     assert.match(emptyThreadText(info), /NOTES_DIR/);
   }
+});
+
+test("says that the notes are being read again while the old ones still answer", () => {
+  assert.equal(describeNotes({ state: "ready", noteCount: 3, refreshing: true }), "3 notes loaded. Reading the folder again.");
+  assert.equal(describeNotes({ state: "failed", noteCount: 0, refreshing: true }), "Reading the notes folder again.");
+});
+
+test("keeps asking while the notes are being read again", () => {
+  assert.equal(nextPollDelay({ state: "ready", refreshing: true }, 0), 1500);
+  assert.equal(nextPollDelay({ state: "ready", refreshing: false }, 0), null);
+});
+
+test("offers to read the notes again when they are loaded or failed to load, and not while that runs", () => {
+  assert.equal(canReindex({ state: "ready", noteCount: 2 }), true);
+  assert.equal(canReindex({ state: "failed", noteCount: 0 }), true);
+  for (const info of [null, { state: "off" }, { state: "indexing" }, { state: "ready", refreshing: true }]) {
+    assert.equal(canReindex(info), false, JSON.stringify(info));
+  }
+});
+
+test("sums up what reading the notes again found", () => {
+  const none = { added: [], changed: [], removed: [] };
+  assert.equal(describeReindex(none), "No notes changed.");
+  assert.equal(describeReindex({ ...none, added: ["a.md"] }), "1 note added.");
+  assert.equal(describeReindex({ added: ["a.md", "b.md"], changed: ["c.md"], removed: ["d.md"] }), "2 notes added, 1 changed, 1 removed.");
+  assert.equal(describeReindex({ ...none, changed: ["a.md", "b.md"], removed: ["c.md", "d.md", "e.md"] }), "2 notes changed, 3 removed.");
 });

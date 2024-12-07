@@ -1,11 +1,15 @@
 // What the header says about the notes. info is the answer of GET /api/notes,
 // or null while it is unknown.
+const count = (n) => `${n} ${n === 1 ? "note" : "notes"}`;
+
 export function describeNotes(info) {
   if (!info) return null;
   const state = info.state ?? (info.noteCount > 0 ? "ready" : "off");
   if (state === "indexing") return "Indexing notes. You can chat now, replies come without them until it is done.";
+  if (state === "failed" && info.refreshing) return "Reading the notes folder again.";
   if (state === "failed") return "The notes could not be loaded. Replies come from the model alone. Check NOTES_DIR and the server log, then restart the server.";
-  if (info.noteCount > 0) return `${info.noteCount} ${info.noteCount === 1 ? "note" : "notes"} loaded`;
+  if (info.refreshing) return info.noteCount > 0 ? `${count(info.noteCount)} loaded. Reading the folder again.` : "Reading the notes folder again.";
+  if (info.noteCount > 0) return `${count(info.noteCount)} loaded`;
   return state === "off"
     ? "No notes loaded. Replies come from the model alone."
     : "No notes loaded. Check that the folder holds markdown files.";
@@ -20,11 +24,25 @@ const MAX_POLL_MS = 30_000;
 export function nextPollDelay(info, failures) {
   if (failures > 0) return Math.min(POLL_MS * 2 ** (failures - 1), MAX_POLL_MS);
   if (info === null) return 0;
-  return info.state === "indexing" ? POLL_MS : null;
+  return info.state === "indexing" || info.refreshing ? POLL_MS : null;
 }
 
 export function emptyThreadText(info) {
   if (info?.state === "indexing") return "Ask anything. Your notes will be used once they are indexed.";
   if (info?.noteCount > 0) return "Ask a question about your notes. Replies name the notes they used.";
   return "Ask anything. Set NOTES_DIR on the server to chat over your markdown notes.";
+}
+
+export const canReindex = (info) => (info?.state === "ready" || info?.state === "failed") && !info.refreshing;
+
+// What the server's list of changes comes to, in words: "2 notes added, 1 changed".
+export function describeReindex({ added, changed, removed }) {
+  const parts = [
+    [added.length, "added"],
+    [changed.length, "changed"],
+    [removed.length, "removed"],
+  ].filter(([n]) => n > 0);
+  if (parts.length === 0) return "No notes changed.";
+  const [[first, word], ...rest] = parts;
+  return `${count(first)} ${word}${rest.map(([n, w]) => `, ${n} ${w}`).join("")}.`;
 }

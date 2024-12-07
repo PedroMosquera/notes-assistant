@@ -5,11 +5,17 @@ import { browserStorage, clearConversation, loadConversation, saveConversation }
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
-import { describeNotes, emptyThreadText, nextPollDelay } from "./notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyAction, keyboardHint, liveStatus, placeholderText, replyNote } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readChatEvents } from "./stream.js";
+
+const fetchNotesInfo = () =>
+  fetch("/api/notes").then((res) => {
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    return res.json();
+  });
 
 export default function App() {
   const [messages, setMessages] = useState(() => loadConversation(browserStorage()));
@@ -22,17 +28,14 @@ export default function App() {
   const [notesPoll, setNotesPoll] = useState({ info: null, failures: 0 });
   const notesInfo = notesPoll.info;
   const [copied, setCopied] = useState({ key: null, ok: true });
+  const [reindex, setReindex] = useState({ busy: false, text: null });
 
   useEffect(() => {
     const delay = nextPollDelay(notesPoll.info, notesPoll.failures);
     if (delay === null) return;
     const timer = setTimeout(
       () =>
-        fetch("/api/notes")
-          .then((res) => {
-            if (!res.ok) throw new Error(`status ${res.status}`);
-            return res.json();
-          })
+        fetchNotesInfo()
           .then((info) => setNotesPoll({ info, failures: 0 }))
           .catch(() => setNotesPoll((poll) => ({ ...poll, failures: poll.failures + 1 }))),
       delay
@@ -118,6 +121,18 @@ export default function App() {
     }
   }
 
+  async function reindexNotes() {
+    setReindex({ busy: true, text: null });
+    try {
+      const res = await fetch("/api/reindex", { method: "POST" });
+      if (!res.ok) throw await errorFromResponse(res);
+      setReindex({ busy: false, text: describeReindex((await res.json()).changes) });
+    } catch (err) {
+      setReindex({ busy: false, text: describeError(err).text });
+    }
+    fetchNotesInfo().then((info) => setNotesPoll({ info, failures: 0 }), () => {});
+  }
+
   async function copy(key, text) {
     const ok = await copyText(text);
     setCopied({ key, ok });
@@ -141,8 +156,13 @@ export default function App() {
         <div>
           <h1>Notes chat</h1>
           <p className="status" role="status">
-            {describeNotes(notesInfo)}
+            {reindex.busy ? "Reading the notes folder again." : [describeNotes(notesInfo), reindex.text].filter(Boolean).join(" ")}
           </p>
+          {canReindex(notesInfo) && !reindex.busy && (
+            <button type="button" className="link" onClick={reindexNotes}>
+              Read notes again
+            </button>
+          )}
         </div>
         {messages.length > 0 && (
           <div className="actions">
