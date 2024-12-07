@@ -8,7 +8,7 @@ dotenv.config({ path: path.join(root, ".env") });
 
 const { createApp } = await import("./app.js");
 const { streamModel } = await import("./llm.js");
-const { loadKnowledge } = await import("./knowledge.js");
+const { reloadKnowledge } = await import("./knowledge.js");
 const { EMBEDDING_MODEL, openAIEmbeddings } = await import("./embeddings.js");
 const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
@@ -21,25 +21,32 @@ const SEARCH_TIMEOUT_MS = 15_000;
 for (const line of setupLines(process.env)) console.log(line);
 
 let embeddings = null;
-const notes = process.env.NOTES_DIR
+const notesDir = process.env.NOTES_DIR && path.resolve(root, process.env.NOTES_DIR);
+// Without a key this throws, which fails the notes and not the server.
+const getEmbeddings = async () => {
+  if (!embeddings) {
+    const cacheDir = path.join(root, ".cache");
+    await fs.mkdir(cacheDir, { recursive: true });
+    embeddings = cachedEmbeddings(
+      openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: SEARCH_TIMEOUT_MS }),
+      path.join(cacheDir, "embeddings.json"),
+      EMBEDDING_MODEL,
+      { log: console.log }
+    );
+  }
+  return embeddings;
+};
+const reload = notesDir ? async (previous) => reloadKnowledge(notesDir, await getEmbeddings(), previous) : undefined;
+const notes = reload
   ? indexInBackground(async () => {
-      const cacheDir = path.join(root, ".cache");
-      await fs.mkdir(cacheDir, { recursive: true });
-      // Without a key this throws, which fails the notes and not the server.
-      embeddings = cachedEmbeddings(
-        openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: SEARCH_TIMEOUT_MS }),
-        path.join(cacheDir, "embeddings.json"),
-        EMBEDDING_MODEL,
-        { log: console.log }
-      );
-      const knowledge = await loadKnowledge(path.resolve(root, process.env.NOTES_DIR), embeddings);
+      const { knowledge } = await reload(null);
       console.log(`indexed ${knowledge.noteCount} notes in ${knowledge.chunkCount} chunks`);
       return knowledge;
     })
   : readyNotes(null);
 
 const port = process.env.PORT || 3001;
-const app = createApp({ stream: streamModel, notes, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS });
+const app = createApp({ stream: streamModel, notes, reload, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS });
 const server = await listenLocal(createHttpServer(app), port).catch((err) => {
   const reason = listenFailure(err, port);
   if (!reason) throw err;

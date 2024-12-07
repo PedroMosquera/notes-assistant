@@ -9,13 +9,14 @@ export async function loadKnowledge(dir, embeddings) {
 }
 
 // Reads the folder again. When no note changed by content, the knowledge that
-// is already loaded is returned as it is. Otherwise a new one is built, and
+// is already loaded is returned as it is. With no previous knowledge (the
+// first load failed) every note counts as added. Otherwise a new one is built, and
 // an embeddings cache means only the text that changed is sent to the
 // provider. Returns { knowledge, changes }.
 export async function reloadKnowledge(dir, embeddings, previous) {
   const notes = await loadNotes(dir);
-  const changes = noteChanges(previous.hashes, noteHashes(notes));
-  if (changes.added.length + changes.changed.length + changes.removed.length === 0) return { knowledge: previous, changes };
+  const changes = noteChanges(previous?.hashes ?? new Map(), noteHashes(notes));
+  if (previous && changes.added.length + changes.changed.length + changes.removed.length === 0) return { knowledge: previous, changes };
   return { knowledge: await buildKnowledge(notes, embeddings), changes };
 }
 

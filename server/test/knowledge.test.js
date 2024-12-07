@@ -104,3 +104,16 @@ test("any one kind of change alone is enough to rebuild", async () => {
     }
   });
 });
+
+test("reloading with nothing loaded yet builds the knowledge and reports every note as added", async () => {
+  await withNotesFolder({ "a.md": "alpha text", "b.md": "beta text" }, async (dir) => {
+    const { knowledge, changes } = await reloadKnowledge(dir, new WordEmbeddings(), null);
+    assert.equal(knowledge.noteCount, 2);
+    assert.deepEqual(changes, { added: ["a.md", "b.md"], changed: [], removed: [] });
+  });
+  await withNotesFolder({}, async (dir) => {
+    const { knowledge, changes } = await reloadKnowledge(dir, new WordEmbeddings(), null);
+    assert.equal(knowledge.noteCount, 0);
+    assert.deepEqual(changes, { added: [], changed: [], removed: [] });
+  });
+});
