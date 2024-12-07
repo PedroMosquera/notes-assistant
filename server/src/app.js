@@ -8,6 +8,7 @@ import { escapeAttribute } from "./prompt.js";
 import { createLimiter } from "./rate-limit.js";
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 // A follow-up like "and back?" only makes sense with the question before it.
 function searchQuery(messages) {
@@ -39,6 +40,13 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   app.use((req, res, next) => {
     if (LOCAL_HOST.test(req.headers.host ?? "")) return next();
     res.status(403).json({ error: "This server only answers requests for localhost." });
+  });
+  // A page opened from another site is refused even if it can reach the port,
+  // since a request it sends carries the browser's Origin. Requests without
+  // one (curl, the dev proxy of a same-origin page) pass.
+  app.use((req, res, next) => {
+    if (req.headers.origin === undefined || LOCAL_ORIGIN.test(req.headers.origin)) return next();
+    res.status(403).json({ error: "This server only answers pages opened from localhost." });
   });
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
   // escaping and field names, so the body limit is well above the message limit.

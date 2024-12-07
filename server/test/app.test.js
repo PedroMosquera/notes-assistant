@@ -544,6 +544,36 @@ test("answers only requests addressed to localhost, so a rebound domain cannot s
   }
 });
 
+test("refuses a request a web page of another origin sent, whatever the method", async () => {
+  let calls = 0;
+  const server = createApp({ stream: async () => void (calls += 1) }).listen(0);
+  const port = server.address().port;
+  const send = (origin, method, path) =>
+    new Promise((resolve, reject) => {
+      const headers = { "Content-Type": "application/json", ...(origin !== undefined && { Origin: origin }) };
+      const req = http.request({ port, method, path, headers }, (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      });
+      req.on("error", reject);
+      req.end(method === "POST" ? JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) : undefined);
+    });
+  try {
+    for (const origin of [undefined, "http://localhost:5173", `http://127.0.0.1:${port}`, "https://localhost", "http://[::1]:5173"]) {
+      assert.equal(await send(origin, "POST", "/api/chat"), 200, String(origin));
+      assert.equal(await send(origin, "GET", "/api/notes"), 200, String(origin));
+    }
+    for (const origin of ["https://evil.example", "http://localhost.evil.example", "http://localhostx", "null", "file://", "http://evil.example:5173/localhost"]) {
+      assert.equal(await send(origin, "POST", "/api/chat"), 403, origin);
+      assert.equal(await send(origin, "GET", "/api/notes"), 403, origin);
+    }
+    assert.equal(calls, 5);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 test("makes no model call for a browser that left while the notes were searched, and logs it as aborted", { timeout: 5000 }, async () => {
   let streamed = 0;
   let entered;
