@@ -976,3 +976,50 @@ test("every answer carries headers that stop sniffing, loading and caching, and 
     assert.equal(chat.headers.get("cache-control"), "no-cache");
   });
 });
+
+test("every refused request carries a stable code next to its text", async () => {
+  const server = createApp({ stream: reply("ok"), limiter: createLimiter({ limit: 3, windowMs: 60_000 }) }).listen(0);
+  const port = server.address().port;
+  const send = (headers, body) =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ port, method: "POST", path: "/api/chat", headers: { "Content-Type": "application/json", ...headers } }, (res) => {
+        let text = "";
+        res.on("data", (c) => (text += c));
+        res.on("end", () => resolve({ status: res.statusCode, body: JSON.parse(text) }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+  const cases = [
+    [{ Host: "evil.example" }, "{}", 403, "host"],
+    [{ Origin: "https://evil.example" }, "{}", 403, "origin"],
+    [{}, JSON.stringify({ messages: [] }), 400, "bad_request"],
+    [{}, "{not json", 400, "bad_request"],
+    [{}, JSON.stringify({ messages: [user("a".repeat(70_000))] }), 413, "too_large"],
+  ];
+  try {
+    for (const [headers, body, status, code] of cases) {
+      const res = await send(headers, body);
+      assert.deepEqual([res.status, res.body.code, typeof res.body.error], [status, code, "string"], code);
+    }
+    for (let i = 0; i < 2; i += 1) await send({}, "{}");
+    const limited = await send({}, "{}");
+    assert.deepEqual([limited.status, limited.body.code], [429, "rate_limit"]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("an unexpected failure answers 500 with the code server_error and no detail", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const server = createApp({ stream: reply("ok"), notes: { get state() { throw new Error("secret detail"); } } }).listen(0);
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/notes`);
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: "The server failed to handle the request.", code: "server_error" });
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

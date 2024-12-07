@@ -49,14 +49,14 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   // rebinding) and would then reach the key through this server.
   app.use((req, res, next) => {
     if (LOCAL_HOST.test(req.headers.host ?? "")) return next();
-    res.status(403).json({ error: "This server only answers requests for localhost." });
+    res.status(403).json({ error: "This server only answers requests for localhost.", code: "host" });
   });
   // A page opened from another site is refused even if it can reach the port,
   // since a request it sends carries the browser's Origin. Requests without
   // one (curl, the dev proxy of a same-origin page) pass.
   app.use((req, res, next) => {
     if (req.headers.origin === undefined || LOCAL_ORIGIN.test(req.headers.origin)) return next();
-    res.status(403).json({ error: "This server only answers pages opened from localhost." });
+    res.status(403).json({ error: "This server only answers pages opened from localhost.", code: "origin" });
   });
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
   // escaping and field names, so the body limit is well above the message limit.
@@ -90,10 +90,10 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     if (!allowed.ok) {
       const seconds = Math.ceil(allowed.retryAfterMs / 1000);
       res.set("Retry-After", String(seconds));
-      return res.status(429).json({ error: `Too many messages. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.` });
+      return res.status(429).json({ error: `Too many messages. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`, code: "rate_limit" });
     }
     const { messages, error } = parseMessages(req.body?.messages);
-    if (error) return res.status(400).json({ error });
+    if (error) return res.status(400).json({ error, code: "bad_request" });
     // Every provider call is billed, so a browser that went away must stop them.
     // The notes search cannot be cancelled, but a page closed during it gets no
     // chat call.
@@ -164,10 +164,10 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
-    if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large." });
-    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: "The request could not be read." });
+    if (err.type === "entity.too.large") return res.status(413).json({ error: "The request is too large.", code: "too_large" });
+    if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: "The request could not be read.", code: "bad_request" });
     console.error("request failed:", err.name, `id=${req.id}`);
-    res.status(500).json({ error: "The server failed to handle the request." });
+    res.status(500).json({ error: "The server failed to handle the request.", code: "server_error" });
   });
 
   return app;
