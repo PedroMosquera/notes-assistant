@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { createApp } from "../src/app.js";
 import { createLimiter } from "../src/rate-limit.js";
+import { indexInBackground, readyNotes } from "../src/knowledge-state.js";
 
 async function withServer(stream, fn, search, noteCount = 3, readNote) {
   const knowledge = search && { search, noteCount, readNote };
@@ -277,10 +278,10 @@ test("searches with the last two user messages so a follow-up keeps its topic", 
 
 test("reports how many notes are loaded, or zero without a notes folder", async () => {
   await withServer(reply("x"), async (post) => {
-    assert.deepEqual(await post.notes(), { noteCount: 5, state: "ready" });
+    assert.deepEqual(await post.notes(), { noteCount: 5, state: "ready", refreshing: false });
   }, async () => [], 5);
   await withServer(reply("x"), async (post) => {
-    assert.deepEqual(await post.notes(), { noteCount: 0, state: "off" });
+    assert.deepEqual(await post.notes(), { noteCount: 0, state: "off", refreshing: false });
   });
 });
 
@@ -425,7 +426,7 @@ test("while the notes are indexing the app reports it and chats without them", a
       body: JSON.stringify({ messages: [user("hi")] }),
     }).then((r) => r.text());
   try {
-    assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 0, state: "indexing" });
+    assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 0, state: "indexing", refreshing: false });
     const text = await chat();
     assert.ok(!text.includes("event: sources"));
     assert.deepEqual(seen[0], []);
@@ -439,7 +440,7 @@ test("while the notes are indexing the app reports it and chats without them", a
         return [{ source: "a.md", text: "alpha" }];
       },
     };
-    assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 4, state: "ready" });
+    assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 4, state: "ready", refreshing: false });
     assert.match(await chat(), /event: sources/);
     assert.deepEqual(searched, ["hi"]);
   } finally {
@@ -453,7 +454,7 @@ test("reports a failed load or no notes folder with a zero count", async () => {
     const server = createApp({ stream: reply("x"), notes: { state, knowledge: null } }).listen(0);
     try {
       const res = await fetch(`http://localhost:${server.address().port}/api/notes`);
-      assert.deepEqual(await res.json(), { noteCount: 0, state: expected });
+      assert.deepEqual(await res.json(), { noteCount: 0, state: expected, refreshing: false });
     } finally {
       server.close();
     }
@@ -885,4 +886,76 @@ test("hands the model call the request id, so its own log lines can carry it", a
     server.closeAllConnections();
     server.close();
   }
+});
+
+async function withReindex({ notes, reload, limiter }, fn) {
+  const server = createApp({ stream: reply("ok"), notes, reload, reindexLimiter: limiter }).listen(0);
+  const base = `http://localhost:${server.address().port}`;
+  try {
+    await fn((path = "/api/reindex", method = "POST") => fetch(base + path, { method }).then(async (res) => ({ status: res.status, headers: res.headers, body: await res.json() })));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+const noChanges = { added: [], changed: [], removed: [] };
+
+test("POST /api/reindex reloads the notes and answers with what changed", async () => {
+  const old = { noteCount: 1 };
+  const next = { noteCount: 2 };
+  const notes = readyNotes(old);
+  const seen = [];
+  const changes = { ...noChanges, added: ["b.md"] };
+  await withReindex({ notes, reload: async (previous) => (seen.push(previous), { knowledge: next, changes }) }, async (call) => {
+    const res = await call();
+    assert.deepEqual([res.status, res.body], [200, { changes }]);
+    assert.deepEqual(seen, [old]);
+    assert.equal((await call("/api/notes", "GET")).body.noteCount, 2);
+  });
+});
+
+test("reindexing says when it cannot run: no notes folder, one already running, or the reload failed", async (t) => {
+  t.mock.method(console, "error", () => {});
+  await withReindex({ notes: readyNotes(null), reload: async () => assert.fail("must not run") }, async (call) => {
+    assert.deepEqual((await call()).body.code, "notes_off");
+    assert.equal((await call()).status, 409);
+  });
+  const indexing = indexInBackground(() => new Promise(() => {}));
+  await withReindex({ notes: indexing, reload: async () => assert.fail("must not run") }, async (call) => {
+    const res = await call();
+    assert.deepEqual([res.status, res.body.code], [409, "busy"]);
+  });
+  await withReindex({ notes: readyNotes({ noteCount: 1 }), reload: async () => Promise.reject(new Error("Incorrect API key provided: sk-secret-123")) }, async (call) => {
+    const res = await call();
+    assert.equal(res.status, 500);
+    assert.equal(res.body.code, "reindex_failed");
+    assert.ok(!JSON.stringify(res.body).includes("sk-secret"));
+  });
+});
+
+test("reindexing is rate limited with its own limiter, apart from the chat's", async () => {
+  const calls = [];
+  let allow = true;
+  const limiter = () => (allow ? { ok: true } : { ok: false, retryAfterMs: 2500 });
+  await withReindex({ notes: readyNotes({ noteCount: 1 }), reload: async (k) => (calls.push(1), { knowledge: k, changes: noChanges }), limiter }, async (call) => {
+    assert.equal((await call()).status, 200);
+    allow = false;
+    const res = await call();
+    assert.deepEqual([res.status, res.headers.get("retry-after"), res.body.code], [429, "3", "rate_limit"]);
+    assert.equal(calls.length, 1);
+  });
+});
+
+test("GET /api/notes says whether the notes are being read again", async () => {
+  const notes = readyNotes({ noteCount: 1 });
+  let finish;
+  await withReindex({ notes, reload: () => new Promise((r) => (finish = r)) }, async (call) => {
+    assert.equal((await call("/api/notes", "GET")).body.refreshing, false);
+    const running = call();
+    while (!notes.refreshing) await new Promise((r) => setImmediate(r));
+    assert.equal((await call("/api/notes", "GET")).body.refreshing, true);
+    finish({ knowledge: notes.knowledge, changes: noChanges });
+    assert.equal((await running).status, 200);
+  });
 });

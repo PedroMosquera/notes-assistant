@@ -192,11 +192,11 @@ test("a chat started while the notes index has no notes, and one after it does",
           body: JSON.stringify({ messages: [{ role: "user", content: "When do we fly to Lisbon?" }] }),
         }).then((r) => r.text());
       try {
-        assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 0, state: "indexing" });
+        assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 0, state: "indexing", refreshing: false });
         assert.ok(!(await chat()).includes("event: sources"));
         finish();
         await notes.settled;
-        assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 5, state: "ready" });
+        assert.deepEqual(await (await fetch(`${base}/notes`)).json(), { noteCount: 5, state: "ready", refreshing: false });
         assert.match(await chat(), /event: sources\ndata: {"sources":\["lisbon-trip.md"/);
       } finally {
         server.closeAllConnections();

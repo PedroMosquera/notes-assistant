@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import { verifyCitations } from "./citations.js";
 import { describeFailure } from "./failure.js";
-import { readyNotes } from "./knowledge-state.js";
+import { readyNotes, refreshNotes } from "./knowledge-state.js";
 import { parseMessages } from "./messages.js";
 import { escapeAttribute } from "./prompt.js";
 import { createLimiter } from "./rate-limit.js";
@@ -21,11 +21,13 @@ function searchQuery(messages) {
 
 // Twenty a minute is more than anyone types, and each chat can be four billed
 // model requests.
+// Reading the notes again can be billed embeddings, once per changed chunk.
+const reindexLimit = () => createLimiter({ limit: 5, windowMs: 60_000 });
 const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
 
 // notes is { state, knowledge } and may change while the server runs. A
 // knowledge that is already loaded can be passed on its own.
-export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit() }) {
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit() }) {
   const app = express();
   // The id ties a failed reply, whose text shows it, to the server's lines about it.
   app.use((req, res, next) => {
@@ -53,7 +55,26 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   app.use(express.json({ limit: "64kb" }));
 
   app.get("/api/notes", (_req, res) => {
-    res.json({ noteCount: holder.knowledge?.noteCount ?? 0, state: holder.state });
+    res.json({ noteCount: holder.knowledge?.noteCount ?? 0, state: holder.state, refreshing: holder.refreshing === true });
+  });
+
+  // reload(previousKnowledge) resolves { knowledge, changes }.
+  app.post("/api/reindex", async (_req, res) => {
+    const allowed = reindexLimiter();
+    if (!allowed.ok) {
+      const seconds = Math.ceil(allowed.retryAfterMs / 1000);
+      res.set("Retry-After", String(seconds));
+      return res.status(429).json({ error: `Reading the notes again is limited. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`, code: "rate_limit" });
+    }
+    const result = await refreshNotes(holder, reload);
+    if (result.status === "done") return res.json({ changes: result.changes });
+    const refusals = {
+      off: [409, "notes_off", "No notes folder is set."],
+      busy: [409, "busy", "The notes are being read already."],
+      failed: [500, "reindex_failed", "The notes could not be read again. The old ones are still in use. Check the server log."],
+    };
+    const [status, code, error] = refusals[result.status];
+    res.status(status).json({ error, code });
   });
 
   app.post("/api/chat", async (req, res) => {
