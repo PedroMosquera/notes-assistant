@@ -29,11 +29,19 @@ const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
 // knowledge that is already loaded can be passed on its own.
 export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit() }) {
   const app = express();
+  app.disable("x-powered-by");
   // The id ties a failed reply, whose text shows it, to the server's lines about it.
   app.use((req, res, next) => {
     const started = Date.now();
     req.id = randomUUID().slice(0, 8);
-    res.set("X-Request-Id", req.id);
+    // This server answers data, never pages, so a browser has nothing to run
+    // or embed from it, and nothing here should be kept in a cache.
+    res.set({
+      "X-Request-Id": req.id,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+      "Cache-Control": "no-store",
+    });
     res.on("finish", () => log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms id=${req.id}`));
     next();
   });

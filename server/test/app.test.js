@@ -959,3 +959,20 @@ test("GET /api/notes says whether the notes are being read again", async () => {
     assert.equal((await running).status, 200);
   });
 });
+
+test("every answer carries headers that stop sniffing, loading and caching, and no framework banner", async () => {
+  await withServer(reply("hi"), async (post) => {
+    const chat = await fetch(post.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [user("hi")] }) });
+    await chat.text();
+    const notes = await fetch(post.url.replace("/chat", "/notes"));
+    const refused = await fetch(post.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    await refused.text();
+    for (const res of [chat, notes, refused]) {
+      assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(res.headers.get("x-powered-by"), null);
+      assert.equal(res.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
+    }
+    assert.equal(notes.headers.get("cache-control"), "no-store");
+    assert.equal(chat.headers.get("cache-control"), "no-cache");
+  });
+});
