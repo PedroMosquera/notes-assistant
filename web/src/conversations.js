@@ -1,3 +1,7 @@
+export const MAX_CONVERSATIONS = 20;
+// Characters of message text across all conversations. The browser keeps a few
+// megabytes per site in all, and it is not the only thing there.
+export const MAX_STORED_CHARS = 1_000_000;
 export const UNTITLED = "New conversation";
 const MAX_TITLE = 40;
 
@@ -24,17 +28,17 @@ export const activeConversation = (state) => state.items.find((c) => c.id === st
 // first question and moves to the front.
 export function setMessages(state, messages, now) {
   const active = { ...activeConversation(state), messages, title: titleFrom(messages), updatedAt: now };
-  return { ...state, items: [active, ...state.items.filter((c) => c.id !== active.id)] };
+  return bound({ ...state, items: [active, ...state.items.filter((c) => c.id !== active.id)] });
 }
 
 // An empty conversation is reused rather than stacking up blank ones.
 export function startConversation(state, id, now) {
   if (activeConversation(state).messages.length === 0) return state;
-  return { activeId: id, items: [{ id, title: UNTITLED, messages: [], updatedAt: now }, ...state.items] };
+  return bound({ activeId: id, items: [{ id, title: UNTITLED, messages: [], updatedAt: now }, ...state.items] });
 }
 
 export function selectConversation(state, id) {
-  return state.items.some((c) => c.id === id) ? { ...state, activeId: id } : state;
+  return state.items.some((c) => c.id === id) ? bound({ ...state, activeId: id }) : state;
 }
 
 export function deleteConversation(state, id, newId, now) {
@@ -42,4 +46,19 @@ export function deleteConversation(state, id, newId, now) {
   const items = state.items.filter((c) => c.id !== id);
   if (items.length === 0) return emptyState(newId, now);
   return { activeId: state.activeId === id ? items[0].id : state.activeId, items };
+}
+
+const textSize = (c) => c.messages.reduce((n, m) => n + m.content.length, 0);
+
+// Drops empty conversations that are not active, then the oldest ones until
+// there are few enough and they are small enough. The active one always stays.
+function bound(state) {
+  const items = state.items.filter((c) => c.id === state.activeId || c.messages.length > 0);
+  let total = items.reduce((n, c) => n + textSize(c), 0);
+  for (let i = items.length - 1; i >= 0 && (items.length > MAX_CONVERSATIONS || total > MAX_STORED_CHARS); i -= 1) {
+    if (items[i].id === state.activeId) continue;
+    total -= textSize(items[i]);
+    items.splice(i, 1);
+  }
+  return { ...state, items };
 }

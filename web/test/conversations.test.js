@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
+import { MAX_CONVERSATIONS, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
 
 const user = (content) => ({ role: "user", content });
 const assistant = (content) => ({ role: "assistant", content });
@@ -68,6 +68,7 @@ test("a new conversation goes first and becomes active, unless the active one is
 test("selecting switches the active conversation, and an unknown id changes nothing", () => {
   let state = setMessages(emptyState("a", 1), [user("q")], 2);
   state = startConversation(state, "b", 3);
+  state = setMessages(state, [user("r")], 4);
   const picked = selectConversation(state, "a");
   assert.equal(picked.activeId, "a");
   assert.deepEqual(ids(picked), ["b", "a"]);
@@ -81,7 +82,7 @@ test("deleting a conversation that is not active keeps the active one", () => {
   assert.deepEqual([ids(after), after.activeId], [["b"], "b"]);
   let three = setMessages(emptyState("a", 1), [user("q")], 2);
   three = setMessages(startConversation(three, "b", 3), [user("r")], 4);
-  three = selectConversation(startConversation(three, "c", 5), "a");
+  three = selectConversation(setMessages(startConversation(three, "c", 5), [user("s")], 6), "a");
   const kept = deleteConversation(three, "b", "x", 6);
   assert.deepEqual([ids(kept), kept.activeId], [["c", "a"], "a"]);
 });
@@ -104,4 +105,62 @@ test("the reducers never change the state they are given", () => {
   startConversation(state, "b", 2);
   deleteConversation(state, "a", "x", 2);
   selectConversation(state, "a");
+});
+
+function withConversations(n, content = "q") {
+  let state = emptyState("c0", 0);
+  for (let i = 0; i < n; i += 1) {
+    state = setMessages(state, [user(`${content} ${i}`)], i + 1);
+    if (i < n - 1) state = startConversation(state, `c${i + 1}`, i + 1);
+  }
+  return state;
+}
+
+test("keeps at most twenty conversations by dropping the oldest", () => {
+  assert.equal(MAX_CONVERSATIONS, 20);
+  const full = withConversations(20);
+  assert.equal(full.items.length, 20);
+  const over = setMessages(startConversation(full, "new", 100), [user("fresh")], 101);
+  assert.equal(over.items.length, 20);
+  assert.equal(over.items[0].id, "new");
+  assert.ok(!ids(over).includes("c0"));
+  assert.ok(ids(over).includes("c1"));
+});
+
+test("drops the oldest conversations when the stored text passes the size cap, never the active one", () => {
+  const big = "x".repeat(MAX_STORED_CHARS / 4);
+  let state = emptyState("a", 1);
+  for (const [i, id] of ["a", "b", "c", "d"].entries()) {
+    if (i > 0) state = startConversation(state, id, i + 1);
+    state = setMessages(state, [user(big.slice(0, -1) + i)], i + 2);
+  }
+  assert.equal(state.items.length, 4);
+  state = setMessages(startConversation(state, "e", 10), [user("tiny")], 11);
+  assert.deepEqual(ids(state), ["e", "d", "c", "b"]);
+  const old = selectConversation(state, "b");
+  const after = setMessages(startConversation(old, "f", 12), [user(big)], 13);
+  assert.ok(ids(after).includes("f"));
+  assert.ok(!ids(after).includes("b"));
+});
+
+test("an old conversation is dropped even when the active one is older still", () => {
+  let state = withConversations(20);
+  state = selectConversation(state, "c0");
+  const after = setMessages(startConversation(setMessages(state, [user("q 0")], 50), "n", 51), [user("n")], 52);
+  assert.equal(after.items.length, 20);
+  assert.ok(ids(after).includes("n"));
+});
+
+test("an empty conversation that is not active is dropped", () => {
+  let state = setMessages(emptyState("a", 1), [user("q")], 2);
+  state = startConversation(state, "b", 3);
+  state = selectConversation(state, "a");
+  state = setMessages(state, [user("q"), assistant("a")], 4);
+  assert.deepEqual(ids(state), ["a"]);
+});
+
+test("leaving a blank conversation by selecting another drops the blank one", () => {
+  let state = setMessages(emptyState("a", 1), [user("q")], 2);
+  state = startConversation(state, "b", 3);
+  assert.deepEqual(ids(selectConversation(state, "a")), ["a"]);
 });
