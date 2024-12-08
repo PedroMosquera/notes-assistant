@@ -285,7 +285,7 @@ test("saving writes the list, loading returns it, and the older single copy is r
       { id: "c", title: "New conversation", messages: [], updatedAt: 2 },
     ],
   };
-  assert.equal(saveConversations(storage, state), true);
+  assert.deepEqual(saveConversations(storage, state), { dropped: [] });
   assert.equal(storage.data.has(STORAGE_KEY), false);
   const loaded = loadConversations(storage, { newId, now: 9 });
   assert.equal(loaded.activeId, "b");
@@ -300,14 +300,14 @@ test("saving leaves out replies cut off by Stop or an error", () => {
 
 test("saving nothing but empty conversations removes the saved list", () => {
   const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])]) });
-  assert.equal(saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "x", messages: [], updatedAt: 1 }] }), true);
+  assert.deepEqual(saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "x", messages: [], updatedAt: 1 }] }), { dropped: [] });
   assert.equal(storage.data.has(LIST_KEY), false);
 });
 
 test("saving never throws when storage is disabled or refuses", () => {
-  assert.equal(saveConversations(undefined, emptyState("a", 1)), false);
+  assert.equal(saveConversations(undefined, emptyState("a", 1)), null);
   const refusing = { getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); }, removeItem: () => { throw new Error("SecurityError"); } };
-  assert.equal(saveConversations(refusing, { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q")], updatedAt: 1 }] }), false);
+  assert.equal(saveConversations(refusing, { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q")], updatedAt: 1 }] }), null);
 });
 
 test("a list over the size cap, or of another version, is not read even when it parses", () => {
@@ -329,4 +329,42 @@ test("a time that is not a number is read as zero, and a null message drops only
   const items = [{ ...item("a", [user("q")]), updatedAt: "yesterday" }, item("b", [user("r"), null]), item("c", [user("s")], 7)];
   const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "a") }), { newId, now: 9 });
   assert.deepEqual(state.items.map((c) => [c.id, c.updatedAt]), [["a", 0], ["c", 7]]);
+});
+
+// Storage that refuses a value of more than limit characters, as a full one does.
+const smallStorage = (limit) => {
+  const storage = listStorage();
+  const set = storage.setItem;
+  storage.setItem = (k, v) => {
+    if (String(v).length > limit) throw new DOMException("full", "QuotaExceededError");
+    set(k, v);
+  };
+  return storage;
+};
+const conv = (id, text, updatedAt) => ({ id, title: text, messages: [user(text)], updatedAt });
+
+test("when storage is full, the oldest conversations that are not active are dropped until the list fits", () => {
+  const storage = smallStorage(900);
+  const state = { activeId: "c", items: [conv("a", "x".repeat(150), 40), conv("b", "y".repeat(150), 10), conv("c", "z".repeat(150), 20), conv("d", "w".repeat(150), 30)] };
+  const result = saveConversations(storage, state);
+  assert.deepEqual(result, { dropped: ["b", "d"] });
+  const loaded = loadConversations(storage, { newId, now: 9 });
+  assert.deepEqual(loaded.items.map((c) => c.id), ["a", "c"]);
+  assert.equal(loaded.activeId, "c");
+});
+
+test("the active conversation is never dropped, and a list that cannot fit leaves what was saved", () => {
+  const storage = smallStorage(300);
+  const kept = { activeId: "a", items: [conv("a", "small", 1)] };
+  assert.deepEqual(saveConversations(storage, kept), { dropped: [] });
+  const tooBig = { activeId: "a", items: [conv("a", "x".repeat(400), 2), conv("b", "y", 1)] };
+  assert.equal(saveConversations(storage, tooBig), null);
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.title), ["small"]);
+});
+
+test("a refusal that is not about size is not retried by dropping conversations", () => {
+  let calls = 0;
+  const storage = { getItem: () => null, setItem: () => { calls += 1; throw new Error("SecurityError"); }, removeItem: () => {} };
+  assert.equal(saveConversations(storage, { activeId: "a", items: [conv("a", "q", 1), conv("b", "r", 0)] }), null);
+  assert.equal(calls, 1);
 });

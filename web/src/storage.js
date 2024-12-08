@@ -123,20 +123,30 @@ export function loadConversations(storage, { newId, now }) {
   return { activeId: first.id, items: [first] };
 }
 
-// Returns whether the list was stored. Empty conversations are not worth
-// keeping, and a list with none removes the saved one. Replies cut off by Stop
-// or an error are left out. Storage can be disabled or full, and the chat
-// must keep working either way.
+const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code === 22;
+
+// Returns null when nothing was stored, or { dropped } with the ids of the
+// conversations left out to make it fit. A full storage drops the oldest
+// conversation that is not active and tries again. Empty conversations are
+// not worth keeping, and a list with none removes the saved one. Replies cut
+// off by Stop or an error are left out. Storage can be disabled or refuse,
+// and the chat must keep working either way.
 export function saveConversations(storage, state) {
-  try {
-    const items = state.items
-      .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
-      .filter((c) => c.messages.length > 0);
-    if (items.length === 0) storage.removeItem(LIST_KEY);
-    else storage.setItem(LIST_KEY, JSON.stringify({ version: LIST_VERSION, activeId: state.activeId, items }));
-    clearConversation(storage);
-    return true;
-  } catch {
-    return false;
+  const items = state.items
+    .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
+    .filter((c) => c.messages.length > 0);
+  const dropped = [];
+  for (;;) {
+    try {
+      if (items.length === 0) storage.removeItem(LIST_KEY);
+      else storage.setItem(LIST_KEY, JSON.stringify({ version: LIST_VERSION, activeId: state.activeId, items }));
+      clearConversation(storage);
+      return { dropped };
+    } catch (err) {
+      const oldest = isQuotaError(err) ? items.filter((c) => c.id !== state.activeId).sort((a, b) => a.updatedAt - b.updatedAt)[0] : undefined;
+      if (!oldest) return null;
+      items.splice(items.indexOf(oldest), 1);
+      dropped.push(oldest.id);
+    }
   }
 }
