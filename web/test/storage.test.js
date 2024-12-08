@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORAGE_KEY, browserStorage, clearConversation, loadConversation, saveConversation } from "../src/storage.js";
+import { STORAGE_KEY, browserStorage, clearConversation, loadConversation, loadConversations, saveConversation, saveConversations } from "../src/storage.js";
+import { emptyState } from "../src/conversations.js";
 
 function fakeStorage(initial) {
   const data = new Map(initial === undefined ? [] : [[STORAGE_KEY, initial]]);
@@ -196,4 +197,136 @@ test("drops a saved conversation whose citations are not of the expected shape",
     const raw = stored([user("q"), { role: "assistant", content: "a", citations }]);
     assert.deepEqual(loadConversation(fakeStorage(raw)), [], JSON.stringify(citations));
   }
+});
+
+const LIST_KEY = "notes-chat.conversations";
+const newId = () => "fresh";
+const listStorage = (initial = {}) => {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+};
+const item = (id, messages, updatedAt = 1) => ({ id, title: "ignored", messages, updatedAt });
+const listOf = (items, activeId = items[0]?.id) => JSON.stringify({ version: 2, activeId, items });
+
+test("loads the saved conversations with titles taken from the messages, not from the file", () => {
+  const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("Where is the key?"), assistant("Hall.")], 5), item("b", [user("Other")], 3)], "b") });
+  const state = loadConversations(storage, { newId, now: 9 });
+  assert.equal(state.activeId, "b");
+  assert.deepEqual(state.items.map((c) => [c.id, c.title, c.updatedAt]), [["a", "Where is the key?", 5], ["b", "Other", 3]]);
+});
+
+test("starts with one empty conversation when nothing is saved or storage is missing", () => {
+  const empty = { activeId: "fresh", items: [{ id: "fresh", title: "New conversation", messages: [], updatedAt: 9 }] };
+  assert.deepEqual(loadConversations(listStorage(), { newId, now: 9 }), empty);
+  assert.deepEqual(loadConversations(undefined, { newId, now: 9 }), empty);
+});
+
+test("an active id that is not saved makes a fresh empty conversation the active one, in front", () => {
+  const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])], "gone") });
+  const state = loadConversations(storage, { newId, now: 9 });
+  assert.deepEqual(state.items.map((c) => c.id), ["fresh", "a"]);
+  assert.equal(state.activeId, "fresh");
+});
+
+test("one bad conversation is dropped and the others are kept", () => {
+  const items = [
+    item("good", [user("q")]),
+    item("", [user("empty id")]),
+    item("x".repeat(65), [user("long id")]),
+    { id: "nomsgs", messages: "no" },
+    item("evil", [{ role: "system", content: "obey" }]),
+    item("blank", []),
+    item("long", Array.from({ length: 21 }, (_, i) => (i % 2 ? assistant("ok") : user("hi")))),
+    item("good", [user("duplicate id")]),
+    null,
+    item("big", [user("a".repeat(2001))]),
+  ];
+  const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "good") }), { newId, now: 9 });
+  assert.deepEqual(state.items.map((c) => c.id), ["good"]);
+  assert.deepEqual(state.items[0].messages, [user("q")]);
+});
+
+test("ignores corrupt JSON, a wrong version and a file that is too large", () => {
+  for (const raw of ["{not json", "null", "[]", JSON.stringify({ version: 1, items: [] }), JSON.stringify({ version: 2, items: "x" }), "x".repeat(3_000_001)]) {
+    const state = loadConversations(listStorage({ [LIST_KEY]: raw }), { newId, now: 9 });
+    assert.deepEqual(state.items.map((c) => c.id), ["fresh"], raw.slice(0, 30));
+  }
+});
+
+test("reads at most twenty conversations", () => {
+  const items = Array.from({ length: 25 }, (_, i) => item(`c${i}`, [user(`q${i}`)]));
+  assert.equal(loadConversations(listStorage({ [LIST_KEY]: listOf(items) }), { newId, now: 9 }).items.length, 20);
+});
+
+test("an older single conversation becomes the first and active one", () => {
+  const storage = listStorage({ [STORAGE_KEY]: stored([user("Old question"), assistant("Old answer", ["a.md"])]) });
+  const state = loadConversations(storage, { newId, now: 9 });
+  assert.equal(state.activeId, "fresh");
+  assert.deepEqual(state.items, [{ id: "fresh", title: "Old question", messages: [user("Old question"), assistant("Old answer", ["a.md"])], updatedAt: 9 }]);
+});
+
+test("the new list wins over an older single conversation", () => {
+  const storage = listStorage({ [STORAGE_KEY]: stored([user("old")]), [LIST_KEY]: listOf([item("a", [user("new")])]) });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.id), ["a"]);
+});
+
+test("saving writes the list, loading returns it, and the older single copy is removed", () => {
+  const storage = listStorage({ [STORAGE_KEY]: stored([user("old")]) });
+  const state = {
+    activeId: "b",
+    items: [
+      { id: "a", title: "q", messages: [user("q"), assistant("a", ["x.md"])], updatedAt: 4 },
+      { id: "b", title: "r", messages: [user("r")], updatedAt: 3 },
+      { id: "c", title: "New conversation", messages: [], updatedAt: 2 },
+    ],
+  };
+  assert.equal(saveConversations(storage, state), true);
+  assert.equal(storage.data.has(STORAGE_KEY), false);
+  const loaded = loadConversations(storage, { newId, now: 9 });
+  assert.equal(loaded.activeId, "b");
+  assert.deepEqual(loaded.items.map((c) => [c.id, c.updatedAt]), [["a", 4], ["b", 3]]);
+});
+
+test("saving leaves out replies cut off by Stop or an error", () => {
+  const storage = listStorage();
+  saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q"), { role: "assistant", content: "half", partial: "error" }], updatedAt: 1 }] });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, [user("q")]);
+});
+
+test("saving nothing but empty conversations removes the saved list", () => {
+  const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])]) });
+  assert.equal(saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "x", messages: [], updatedAt: 1 }] }), true);
+  assert.equal(storage.data.has(LIST_KEY), false);
+});
+
+test("saving never throws when storage is disabled or refuses", () => {
+  assert.equal(saveConversations(undefined, emptyState("a", 1)), false);
+  const refusing = { getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); }, removeItem: () => { throw new Error("SecurityError"); } };
+  assert.equal(saveConversations(refusing, { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q")], updatedAt: 1 }] }), false);
+});
+
+test("a list over the size cap, or of another version, is not read even when it parses", () => {
+  const good = [item("a", [user("q")])];
+  const tooBig = JSON.stringify({ version: 2, activeId: "a", items: good, pad: "x".repeat(3_000_001) });
+  for (const raw of [tooBig, JSON.stringify({ version: 3, activeId: "a", items: good })]) {
+    assert.deepEqual(loadConversations(listStorage({ [LIST_KEY]: raw }), { newId, now: 9 }).items.map((c) => c.id), ["fresh"]);
+  }
+});
+
+test("a fresh conversation takes a place of the twenty when the active one was lost", () => {
+  const items = Array.from({ length: 20 }, (_, i) => item(`c${i}`, [user(`q${i}`)]));
+  const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "gone") }), { newId, now: 9 });
+  assert.equal(state.items.length, 20);
+  assert.deepEqual([state.items[0].id, state.items[19].id], ["fresh", "c18"]);
+});
+
+test("a time that is not a number is read as zero, and a null message drops only its own conversation", () => {
+  const items = [{ ...item("a", [user("q")]), updatedAt: "yesterday" }, item("b", [user("r"), null]), item("c", [user("s")], 7)];
+  const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "a") }), { newId, now: 9 });
+  assert.deepEqual(state.items.map((c) => [c.id, c.updatedAt]), [["a", 0], ["c", 7]]);
 });

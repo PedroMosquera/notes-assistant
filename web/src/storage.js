@@ -1,3 +1,4 @@
+import { MAX_CONVERSATIONS, titleFrom, UNTITLED } from "./conversations.js";
 import { MAX_MESSAGES, withinServerLimits } from "./limits.js";
 
 export const STORAGE_KEY = "notes-chat.conversation";
@@ -75,5 +76,67 @@ export function browserStorage() {
     return globalThis.localStorage;
   } catch {
     return undefined;
+  }
+}
+
+export const LIST_KEY = "notes-chat.conversations";
+const LIST_VERSION = 2;
+const MAX_LIST_RAW_CHARS = 3_000_000;
+const MAX_ID_CHARS = 64;
+
+// One saved conversation, or null. A bad one is dropped on its own so that
+// the others survive. The title is made from the messages, not trusted from
+// the file.
+function cleanItem(raw) {
+  if (typeof raw?.id !== "string" || raw.id.length === 0 || raw.id.length > MAX_ID_CHARS) return null;
+  if (!Array.isArray(raw.messages) || raw.messages.length === 0 || raw.messages.length > MAX_MESSAGES) return null;
+  const messages = raw.messages.map(cleanMessage);
+  if (messages.includes(null) || !withinServerLimits(messages)) return null;
+  return { id: raw.id, title: titleFrom(messages), messages, updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0 };
+}
+
+// The saved conversations as { activeId, items }, always with an active one.
+// Without a list, the single conversation an older version saved becomes the
+// first one. newId and now make the conversation that has no saved id.
+export function loadConversations(storage, { newId, now }) {
+  const fresh = () => ({ id: newId(), title: UNTITLED, messages: [], updatedAt: now });
+  try {
+    const raw = storage.getItem(LIST_KEY);
+    if (raw && raw.length <= MAX_LIST_RAW_CHARS) {
+      const saved = JSON.parse(raw);
+      if (saved?.version === LIST_VERSION && Array.isArray(saved.items)) {
+        const seen = new Set();
+        const items = saved.items
+          .map(cleanItem)
+          .filter((c) => c && !seen.has(c.id) && seen.add(c.id))
+          .slice(0, MAX_CONVERSATIONS);
+        if (items.some((c) => c.id === saved.activeId)) return { activeId: saved.activeId, items };
+        const blank = fresh();
+        return { activeId: blank.id, items: [blank, ...items.slice(0, MAX_CONVERSATIONS - 1)] };
+      }
+    }
+  } catch {
+    // Storage that cannot be read or parsed reads as nothing saved.
+  }
+  const older = loadConversation(storage);
+  const first = older.length > 0 ? { ...fresh(), messages: older, title: titleFrom(older) } : fresh();
+  return { activeId: first.id, items: [first] };
+}
+
+// Returns whether the list was stored. Empty conversations are not worth
+// keeping, and a list with none removes the saved one. Replies cut off by Stop
+// or an error are left out. Storage can be disabled or full, and the chat
+// must keep working either way.
+export function saveConversations(storage, state) {
+  try {
+    const items = state.items
+      .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
+      .filter((c) => c.messages.length > 0);
+    if (items.length === 0) storage.removeItem(LIST_KEY);
+    else storage.setItem(LIST_KEY, JSON.stringify({ version: LIST_VERSION, activeId: state.activeId, items }));
+    clearConversation(storage);
+    return true;
+  } catch {
+    return false;
   }
 }

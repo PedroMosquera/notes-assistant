@@ -120,6 +120,7 @@ test("keeps at most twenty conversations by dropping the oldest", () => {
   assert.equal(MAX_CONVERSATIONS, 20);
   const full = withConversations(20);
   assert.equal(full.items.length, 20);
+  assert.equal(startConversation(full, "new", 100).items.length, 20);
   const over = setMessages(startConversation(full, "new", 100), [user("fresh")], 101);
   assert.equal(over.items.length, 20);
   assert.equal(over.items[0].id, "new");
