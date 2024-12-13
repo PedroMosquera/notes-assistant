@@ -43,25 +43,6 @@ export function loadConversation(storage) {
   }
 }
 
-// Returns whether the conversation was stored. Replies cut off by Stop or an
-// error are left out. Storage can be disabled or full, and the chat must keep
-// working either way. A conversation that cannot be stored also removes the
-// older copy, which would otherwise come back shorter than the user left it.
-export function saveConversation(storage, messages) {
-  try {
-    const clean = messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean);
-    const raw = JSON.stringify({ version: VERSION, messages: clean });
-    if (clean.length === 0 || !withinServerLimits(clean) || raw.length > MAX_RAW_CHARS) {
-      clearConversation(storage);
-      return false;
-    }
-    storage.setItem(STORAGE_KEY, raw);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function clearConversation(storage) {
   try {
     storage.removeItem(STORAGE_KEY);
@@ -134,7 +115,7 @@ const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code ==
 export function saveConversations(storage, state) {
   const items = state.items
     .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
-    .filter((c) => c.messages.length > 0);
+    .filter((c) => c.messages.length > 0 && withinServerLimits(c.messages));
   const dropped = [];
   for (;;) {
     try {

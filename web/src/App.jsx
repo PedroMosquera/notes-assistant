@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { citationLabel, describeSources } from "./sources.js";
 import { applyEvent } from "./reply.js";
-import { browserStorage, clearConversation, loadConversation, saveConversation } from "./storage.js";
+import { activeConversation, deleteConversation, newConversationId, setMessages as storeMessages, startConversation } from "./conversations.js";
+import { browserStorage, loadConversations, saveConversations } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
@@ -18,7 +19,8 @@ const fetchNotesInfo = () =>
   });
 
 export default function App() {
-  const [messages, setMessages] = useState(() => loadConversation(browserStorage()));
+  const [library, setLibrary] = useState(() => loadConversations(browserStorage(), { newId: newConversationId, now: Date.now() }));
+  const [messages, setMessages] = useState(() => activeConversation(library).messages);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
@@ -59,9 +61,16 @@ export default function App() {
     if (following.current) scrollToBottom();
   }, [messages, status]);
 
+  // The conversation is kept once a reply is complete, so a reply that is
+  // still arriving is never saved. The same array in both means nothing changed.
   useEffect(() => {
-    if (status === "idle" && messages.length > 0) saveConversation(browserStorage(), messages);
+    if (status === "idle") setLibrary((lib) => (activeConversation(lib).messages === messages ? lib : storeMessages(lib, messages, Date.now())));
   }, [messages, status]);
+
+  useEffect(() => {
+    const saved = saveConversations(browserStorage(), library);
+    if (saved?.dropped.length) setLibrary((lib) => saved.dropped.reduce((l, id) => deleteConversation(l, id, newConversationId(), Date.now()), lib));
+  }, [library]);
 
   // Escape stops a reply wherever the focus is, also on the Stop button or a link.
   useEffect(() => {
@@ -188,7 +197,7 @@ export default function App() {
               onClick={() => {
                 conversation.current += 1;
                 controller.current?.abort();
-                clearConversation(browserStorage());
+                setLibrary((lib) => startConversation(lib, newConversationId(), Date.now()));
                 setMessages([]);
                 setError(null);
                 setStatus("idle");

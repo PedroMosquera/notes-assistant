@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORAGE_KEY, browserStorage, clearConversation, loadConversation, loadConversations, saveConversation, saveConversations } from "../src/storage.js";
+import { STORAGE_KEY, browserStorage, clearConversation, loadConversation, loadConversations, saveConversations } from "../src/storage.js";
 import { emptyState } from "../src/conversations.js";
 
 function fakeStorage(initial) {
@@ -70,51 +70,6 @@ test("returns an empty conversation when reading storage throws", () => {
   assert.deepEqual(loadConversation(blocked), []);
 });
 
-test("saves a conversation so that loading it returns the same messages", () => {
-  const storage = fakeStorage();
-  const messages = [user("hi"), assistant("hello", ["a.md"]), user("and?")];
-  assert.equal(saveConversation(storage, messages), true);
-  assert.deepEqual(loadConversation(storage), messages);
-});
-
-test("saves only complete messages and drops fields that are not part of the shape", () => {
-  const storage = fakeStorage();
-  saveConversation(storage, [
-    user("hi"),
-    { role: "assistant", content: "ok", reading: "a.md" },
-    { role: "assistant", content: "" },
-  ]);
-  assert.deepEqual(loadConversation(storage), [user("hi"), assistant("ok")]);
-});
-
-test("saving an empty conversation removes the saved one", () => {
-  const storage = fakeStorage(stored([user("hi")]));
-  saveConversation(storage, []);
-  assert.equal(storage.getItem(STORAGE_KEY), null);
-});
-
-test("does not save a conversation that is too large and removes the older copy", () => {
-  const storage = fakeStorage(stored([user("hi")]));
-  assert.equal(saveConversation(storage, [user("a".repeat(200_000))]), false);
-  assert.equal(storage.getItem(STORAGE_KEY), null);
-});
-
-test("never throws when storage is disabled or full", () => {
-  const full = {
-    getItem: () => null,
-    setItem() {
-      throw new Error("QuotaExceededError");
-    },
-    removeItem() {
-      throw new Error("SecurityError");
-    },
-  };
-  assert.equal(saveConversation(full, [user("hi")]), false);
-  assert.doesNotThrow(() => clearConversation(full));
-  assert.equal(saveConversation(undefined, [user("hi")]), false);
-  assert.doesNotThrow(() => clearConversation(undefined));
-});
-
 test("clearing removes the saved conversation", () => {
   const storage = fakeStorage(stored([user("hi")]));
   clearConversation(storage);
@@ -155,41 +110,20 @@ test("stores only a conversation the server would accept: 20 messages and 12000 
   assert.deepEqual(loadConversation(fakeStorage(stored([user("a".repeat(2001))]))), []);
 });
 
-test("does not save a conversation the server would refuse and removes the older copy", () => {
-  for (const messages of [thread(21, "hi"), thread(6, "a".repeat(2001))]) {
-    const storage = fakeStorage(stored([user("hi")]));
-    assert.equal(saveConversation(storage, messages), false);
-    assert.equal(storage.getItem(STORAGE_KEY), null);
-  }
-});
-
-test("a cut-off reply is not saved as if it were complete", () => {
-  const storage = fakeStorage();
-  saveConversation(storage, [user("hi"), { ...assistant("The answer starts"), partial: true }]);
-  assert.deepEqual(loadConversation(storage), [user("hi")]);
-});
-
-test("a reply cut at the length limit keeps its note after a reload", () => {
-  const storage = fakeStorage();
-  const messages = [user("long?"), { role: "assistant", content: "Very long", cut: "length" }];
-  saveConversation(storage, messages);
-  assert.deepEqual(loadConversation(storage), messages);
-});
-
 test("a saved cut field with another value drops the conversation like any other bad shape", () => {
   assert.deepEqual(loadConversation(fakeStorage(stored([user("a"), { role: "assistant", content: "b", cut: "<b>" }]))), []);
 });
 
 test("keeps an answer's citations, also an empty list, through a save and a load", () => {
-  const storage = fakeStorage();
+  const storage = listStorage();
   const messages = [
     user("when?"),
     { role: "assistant", content: "Friday.", sources: ["a.md"], citations: [{ source: "a.md", section: "Flights" }, { source: "b.md" }] },
     user("and?"),
     { role: "assistant", content: "No idea.", citations: [] },
   ];
-  assert.equal(saveConversation(storage, messages), true);
-  assert.deepEqual(loadConversation(storage), messages);
+  saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "when?", messages, updatedAt: 1 }] });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, messages);
 });
 
 test("drops a saved conversation whose citations are not of the expected shape", () => {
@@ -367,4 +301,38 @@ test("a refusal that is not about size is not retried by dropping conversations"
   const storage = { getItem: () => null, setItem: () => { calls += 1; throw new Error("SecurityError"); }, removeItem: () => {} };
   assert.equal(saveConversations(storage, { activeId: "a", items: [conv("a", "q", 1), conv("b", "r", 0)] }), null);
   assert.equal(calls, 1);
+});
+
+test("clearing never throws when storage is disabled or refuses", () => {
+  const refusing = { removeItem() { throw new Error("SecurityError"); } };
+  assert.doesNotThrow(() => clearConversation(refusing));
+  assert.doesNotThrow(() => clearConversation(undefined));
+});
+
+test("saves only complete messages and drops fields that are not part of the shape", () => {
+  const storage = listStorage();
+  const messages = [user("hi"), { role: "assistant", content: "ok", reading: "a.md" }, { role: "assistant", content: "" }];
+  saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "hi", messages, updatedAt: 1 }] });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, [user("hi"), assistant("ok")]);
+});
+
+test("a reply cut at the length limit keeps its note after a reload", () => {
+  const storage = listStorage();
+  const messages = [user("long?"), { role: "assistant", content: "Very long", cut: "length" }];
+  saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "long?", messages, updatedAt: 1 }] });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, messages);
+});
+
+test("a conversation the server would refuse is not saved, since it would not load", () => {
+  const storage = listStorage();
+  const state = {
+    activeId: "a",
+    items: [
+      { id: "a", title: "ok", messages: [user("ok")], updatedAt: 2 },
+      { id: "long", title: "hi", messages: thread(21, "hi"), updatedAt: 1 },
+      { id: "wide", title: "a", messages: thread(6, "a".repeat(2001)), updatedAt: 1 },
+    ],
+  };
+  assert.deepEqual(saveConversations(storage, state), { dropped: [] });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.id), ["a"]);
 });

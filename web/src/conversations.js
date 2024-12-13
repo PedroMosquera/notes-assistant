@@ -62,3 +62,7 @@ function bound(state) {
   }
   return { ...state, items };
 }
+
+// randomUUID exists only on secure pages, and localhost is the one this app
+// runs on, but a page opened some other way must not fail for it.
+export const newConversationId = () => globalThis.crypto?.randomUUID?.() ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CONVERSATIONS, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
+import { MAX_CONVERSATIONS, newConversationId, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
 
 const user = (content) => ({ role: "user", content });
 const assistant = (content) => ({ role: "assistant", content });
@@ -164,4 +164,27 @@ test("leaving a blank conversation by selecting another drops the blank one", ()
   let state = setMessages(emptyState("a", 1), [user("q")], 2);
   state = startConversation(state, "b", 3);
   assert.deepEqual(ids(selectConversation(state, "a")), ["a"]);
+});
+
+test("new ids are distinct and short enough to be saved", () => {
+  const made = new Set(Array.from({ length: 50 }, newConversationId));
+  assert.equal(made.size, 50);
+  for (const id of made) assert.ok(typeof id === "string" && id.length > 0 && id.length <= 64, id);
+});
+
+function withCrypto(value, fn) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", { configurable: true, writable: true, value });
+  try {
+    fn();
+  } finally {
+    if (original) Object.defineProperty(globalThis, "crypto", original);
+    else delete globalThis.crypto;
+  }
+}
+
+test("the id comes from crypto.randomUUID where there is one, and is still made where there is not", () => {
+  withCrypto({ randomUUID: () => "uuid-1" }, () => assert.equal(newConversationId(), "uuid-1"));
+  withCrypto({}, () => assert.notEqual(newConversationId(), newConversationId()));
+  withCrypto(undefined, () => assert.notEqual(newConversationId(), newConversationId()));
 });
