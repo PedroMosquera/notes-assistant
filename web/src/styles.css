@@ -55,6 +55,26 @@ h1 {
   color: var(--muted);
 }
 
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.5rem 0 1.5rem;
+  font-size: 0.85rem;
+}
+
+.switcher select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
 .empty {
   margin: 2rem 0;
   color: var(--muted);

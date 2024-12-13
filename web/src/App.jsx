@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { citationLabel, describeSources } from "./sources.js";
 import { applyEvent } from "./reply.js";
-import { activeConversation, deleteConversation, newConversationId, setMessages as storeMessages, startConversation } from "./conversations.js";
+import { activeConversation, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
 import { browserStorage, loadConversations, saveConversations } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
@@ -130,6 +130,23 @@ export default function App() {
     }
   }
 
+  // Moves to another saved conversation. The reply that was still arriving
+  // belongs to the one being left, so its handlers are ignored from here on.
+  function showConversation(next) {
+    conversation.current += 1;
+    controller.current?.abort();
+    setLibrary(next);
+    setMessages(activeConversation(next).messages);
+    setError(null);
+    setStatus("idle");
+    input.current?.focus();
+  }
+
+  function removeConversation() {
+    if (!window.confirm("Delete this conversation? It cannot be brought back.")) return;
+    showConversation(deleteConversation(library, library.activeId, newConversationId(), Date.now()));
+  }
+
   async function reindexNotes() {
     setReindex({ busy: true, text: null });
     try {
@@ -211,6 +228,21 @@ export default function App() {
           </div>
         )}
       </header>
+      {(library.items.length > 1 || messages.length > 0) && (
+        <div className="switcher">
+          <label htmlFor="conversation">Conversation</label>
+          <select id="conversation" value={library.activeId} disabled={status === "loading"} onChange={(e) => showConversation(selectConversation(library, e.target.value))}>
+            {library.items.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="link" disabled={status === "loading"} onClick={removeConversation}>
+            Delete
+          </button>
+        </div>
+      )}
       {messages.length === 0 && <p className="empty">{emptyThreadText(notesInfo)}</p>}
       <p className="visually-hidden" role="status">
         {liveStatus({ status, last: messages[messages.length - 1], copied })}
