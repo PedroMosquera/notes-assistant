@@ -103,6 +103,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     });
     const knowledge = holder.knowledge;
     let notes = [];
+    let searchFailed = false;
     if (knowledge) {
       try {
         // A provider that does not answer would otherwise hold the chat before
@@ -113,6 +114,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
         });
         notes = await Promise.race([knowledge.search(searchQuery(messages)), giveUp]).finally(() => clearTimeout(timer));
       } catch (err) {
+        searchFailed = true;
         console.error("notes search failed:", describeFailure(err).code, `id=${req.id}`);
       }
     }
@@ -132,6 +134,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     };
     let outcome = "ok";
     try {
+      if (searchFailed) send("notice", { code: "notes_search_failed", notice: "The notes could not be searched for this reply, so it comes from the model alone." });
       if (notes.length > 0) {
         // The reading event names a note as the model saw it, so this does too,
         // or one note would show up as two.

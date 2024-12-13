@@ -242,7 +242,7 @@ test("a failing search degrades to plain chat instead of failing the request", a
     },
     async (post) => {
       const res = await post({ messages: [user("hello")] });
-      assert.deepEqual(res.events.map((e) => e.event), ["token", "done"]);
+      assert.deepEqual(res.events.map((e) => e.event), ["notice", "token", "done"]);
     },
     async () => {
       throw new Error("embedding service down");
@@ -1022,4 +1022,43 @@ test("an unexpected failure answers 500 with the code server_error and no detail
     server.closeAllConnections();
     server.close();
   }
+});
+
+test("tells the page when the notes could not be searched, before the reply, which then comes without notes", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const given = [];
+  await withServer(
+    async (_messages, onToken, options) => {
+      given.push(options.notes);
+      await onToken("From the model.");
+    },
+    async (post) => {
+      const res = await post({ messages: [user("when?")] });
+      assert.deepEqual(res.events.map((e) => e.event), ["notice", "token", "done"]);
+      assert.equal(res.events[0].data.code, "notes_search_failed");
+      assert.match(res.events[0].data.notice, /could not be searched.*model alone/);
+      assert.deepEqual(given, [[]]);
+    },
+    async () => {
+      throw Object.assign(new Error("Incorrect API key: sk-secret"), { status: 401 });
+    }
+  );
+});
+
+test("a search that times out gives the same notice, and no notice is sent when the search worked or there are no notes", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const server = createApp({ stream: reply("ok"), knowledge: { noteCount: 1, search: () => new Promise(() => {}) }, searchTimeoutMs: 30 }).listen(0);
+  try {
+    const res = await fetch(`http://localhost:${server.address().port}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [user("q")] }) });
+    assert.match(await res.text(), /^event: notice\n/);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  await withServer(reply("ok"), async (post) => {
+    assert.deepEqual((await post({ messages: [user("q")] })).events.map((e) => e.event), ["sources", "token", "done"]);
+  }, async () => [{ source: "a.md", text: "alpha" }]);
+  await withServer(reply("ok"), async (post) => {
+    assert.deepEqual((await post({ messages: [user("q")] })).events.map((e) => e.event), ["token", "done"]);
+  });
 });
