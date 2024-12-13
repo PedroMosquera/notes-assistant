@@ -33,3 +33,9 @@ export function liveStatus({ status, last, copied }) {
   if (copied.key !== null) return copied.ok ? "Copied" : "Copy failed";
   return "";
 }
+
+// Shown when storing the conversation failed, for example in a private window
+// or with site data blocked, and the page would otherwise look as if it were
+// kept.
+export const saveNotice = ({ failed, hasMessages }) =>
+  failed && hasMessages ? "This conversation is not kept in this browser, so it is gone when the page closes." : null;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyAction, keyboardHint } from "../src/hints.js";
+import { keyAction, keyboardHint, saveNotice } from "../src/hints.js";
 
 test("hints at Enter and Shift+Enter when idle, and at Escape while a reply streams", () => {
   assert.equal(keyboardHint("idle"), "Enter sends. Shift+Enter starts a new line.");
@@ -36,4 +36,10 @@ test("the shown hint names only keys that do something in that state", () => {
     if (hint.includes("Escape")) assert.equal(keyAction(key("Escape"), status), "stop");
     if (hint.includes("Enter sends")) assert.equal(keyAction(key("Enter"), status), "send");
   }
+});
+
+test("warns that a conversation is not kept when the browser would not store it", () => {
+  assert.match(saveNotice({ failed: true, hasMessages: true }), /not kept in this browser/);
+  assert.equal(saveNotice({ failed: true, hasMessages: false }), null);
+  assert.equal(saveNotice({ failed: false, hasMessages: true }), null);
 });

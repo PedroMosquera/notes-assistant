@@ -8,7 +8,7 @@ import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { canReindex, describeNotes, describeReindex, emptyThreadText, nextPollDelay } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
-import { keyAction, keyboardHint, liveStatus, placeholderText, replyNote } from "./hints.js";
+import { keyAction, keyboardHint, liveStatus, placeholderText, replyNote, saveNotice } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readChatEvents } from "./stream.js";
 
@@ -30,6 +30,7 @@ export default function App() {
   const [notesPoll, setNotesPoll] = useState({ info: null, failures: 0 });
   const notesInfo = notesPoll.info;
   const [copied, setCopied] = useState({ key: null, ok: true });
+  const [storageFailed, setStorageFailed] = useState(false);
   const [reindex, setReindex] = useState({ busy: false, text: null });
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export default function App() {
 
   useEffect(() => {
     const saved = saveConversations(browserStorage(), library);
+    setStorageFailed(saved === null);
     if (saved?.dropped.length) setLibrary((lib) => saved.dropped.reduce((l, id) => deleteConversation(l, id, newConversationId(), Date.now()), lib));
   }, [library]);
 
@@ -299,7 +301,7 @@ export default function App() {
             }
           }}
         />
-        <p id="hint" className="hint">{limitNotice(messages, draft.trim()) ?? keyboardHint(status)}</p>
+        <p id="hint" className="hint">{limitNotice(messages, draft.trim()) ?? saveNotice({ failed: storageFailed, hasMessages: messages.length > 0 }) ?? keyboardHint(status)}</p>
         {status === "loading" ? (
           <button type="button" onClick={() => controller.current.abort()}>
             Stop
