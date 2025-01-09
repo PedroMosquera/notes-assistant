@@ -39,6 +39,8 @@ body {
 
 .bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   align-items: flex-start;
   justify-content: space-between;
   margin-bottom: 1.5rem;
@@ -82,7 +84,8 @@ h1 {
 
 .actions {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
 }
 
 .link:disabled {
@@ -292,6 +295,7 @@ h1 {
   .ask,
   .hint,
   .link,
+  .switcher,
   .error button {
     display: none;
   }
