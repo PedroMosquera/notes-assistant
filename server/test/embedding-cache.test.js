@@ -196,3 +196,34 @@ test("flush waits for the final write that is still under way", async (t) => {
     assert.equal(await flushed, true);
   });
 });
+
+test("a cache whose vectors are a string or a number is embedded again instead of crashing", async () => {
+  for (const vectors of ['"oops"', "5", "true"]) {
+    await withCacheFile(async (file) => {
+      await fs.writeFile(file, `{"version":1,"vectors":${vectors}}`);
+      const inner = new WordEmbeddings();
+      await cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]);
+      assert.deepEqual(inner.calls, [1], vectors);
+    });
+  }
+});
+
+test("a cache file that cannot be read for another reason fails loudly instead of re-embedding everything", async () => {
+  await withCacheFile(async (file) => {
+    await fs.mkdir(file);
+    const inner = new WordEmbeddings();
+    await assert.rejects(cachedEmbeddings(inner, file, "m1").embedDocuments(["one"]), /EISDIR/);
+    assert.deepEqual(inner.calls, []);
+  });
+});
+
+test("a failed write leaves no temp file behind", async (t) => {
+  await withCacheFile(async (file) => {
+    t.mock.method(fs, "rename", async () => {
+      throw new Error("disk gone");
+    });
+    await assert.rejects(cachedEmbeddings(new WordEmbeddings(), file, "m1").embedDocuments(["one"]), /disk gone/);
+    t.mock.restoreAll();
+    assert.deepEqual(await fs.readdir(path.dirname(file)), []);
+  });
+});
