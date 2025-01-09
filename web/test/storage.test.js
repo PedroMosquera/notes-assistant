@@ -336,3 +336,14 @@ test("a conversation the server would refuse is not saved, since it would not lo
   assert.deepEqual(saveConversations(storage, state), { dropped: [] });
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.id), ["a"]);
 });
+
+test("keeps a reply's notice through a save and a load, and drops a conversation whose notice is not text", () => {
+  const storage = listStorage();
+  const messages = [user("q"), { role: "assistant", content: "a", notice: "No notes this time." }];
+  saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "q", messages, updatedAt: 1 }] });
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, messages);
+  for (const notice of [7, null, { x: 1 }, "x".repeat(301)]) {
+    const raw = listOf([item("a", [user("q"), { role: "assistant", content: "a", notice }])]);
+    assert.deepEqual(loadConversations(listStorage({ [LIST_KEY]: raw }), { newId, now: 9 }).items.map((c) => c.id), ["fresh"], String(notice).slice(0, 10));
+  }
+});

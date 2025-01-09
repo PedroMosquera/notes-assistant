@@ -254,6 +254,7 @@ export default function App() {
           <li key={i} className={`message ${m.role}${m.partial ? ` partial-${m.partial}` : ""}`}>
             {m.content || (status === "loading" && <span className="reading">{placeholderText(m)}</span>)}
             {replyNote(m) && <span className="sources">{replyNote(m)}</span>}
+            {m.notice && <span className="sources">{m.notice}</span>}
             {m.sources && <span className="sources">Notes checked: {describeSources(m.sources)}</span>}
             {m.citations?.length === 0 && <div className="cited">No verified citations.</div>}
             {m.citations?.length > 0 && (

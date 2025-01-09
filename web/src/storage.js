@@ -4,6 +4,7 @@ import { MAX_MESSAGES, withinServerLimits } from "./limits.js";
 export const STORAGE_KEY = "notes-chat.conversation";
 const VERSION = 1;
 const MAX_RAW_CHARS = 100_000;
+const MAX_NOTICE_CHARS = 300;
 
 const isCitation = (c) =>
   typeof c?.source === "string" && Object.keys(c).every((k) => k === "source" || (k === "section" && typeof c.section === "string"));
@@ -12,6 +13,7 @@ function cleanMessage(m) {
   if (!m || (m.role !== "user" && m.role !== "assistant")) return null;
   if (typeof m.content !== "string" || !m.content.trim()) return null;
   if (m.cut !== undefined && m.cut !== "length") return null;
+  if (m.notice !== undefined && (typeof m.notice !== "string" || m.notice.length > MAX_NOTICE_CHARS)) return null;
   const hasSources = m.sources !== undefined;
   if (hasSources && (!Array.isArray(m.sources) || !m.sources.every((s) => typeof s === "string"))) return null;
   const hasCitations = m.citations !== undefined;
@@ -22,6 +24,7 @@ function cleanMessage(m) {
     ...(hasSources && { sources: m.sources }),
     ...(hasCitations && { citations: m.citations }),
     ...(m.cut && { cut: m.cut }),
+    ...(m.notice && { notice: m.notice }),
   };
 }
 

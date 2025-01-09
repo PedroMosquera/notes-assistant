@@ -29,6 +29,7 @@ export function conversationMarkdown(messages, date) {
     if (!m.content) continue;
     parts.push(m.role === "user" ? "## You" : "## Assistant", escapeTurnHeadings(m.content));
     if (replyNote(m)) parts.push(`_${replyNote(m)}_`);
+    if (m.notice) parts.push(`_${m.notice}_`);
     if (m.sources?.length) parts.push(`Notes checked: ${m.sources.join(", ")}`);
     if (m.citations) parts.push(describeCitations(m.citations));
   }

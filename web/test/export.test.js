@@ -124,3 +124,8 @@ test("a thematic break after a blank line is left as the writer made it", () => 
   assert.match(text, /\n\n---\n\n/);
   assert.ok(!text.includes("\\---"));
 });
+
+test("says when a reply came without the notes", () => {
+  const text = conversationMarkdown([{ role: "assistant", content: "From memory.", notice: "No notes this time." }], day);
+  assert.match(text, /From memory\.\n\n_No notes this time\._\n/);
+});
