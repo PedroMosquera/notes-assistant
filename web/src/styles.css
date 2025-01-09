@@ -27,6 +27,42 @@
   }
 }
 
+@media (prefers-contrast: more) {
+  :root {
+    --text: #000000;
+    --bg: #ffffff;
+    --muted: #1a1a1a;
+    --accent: #00306e;
+    --on-accent: #ffffff;
+    --border: #000000;
+    --assistant-bg: #ffffff;
+    --error: #7a0000;
+  }
+
+  .message {
+    border: 1px solid var(--border);
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --text: #ffffff;
+    --bg: #000000;
+    --muted: #e6e6e6;
+    --accent: #a8c8ff;
+    --on-accent: #000000;
+    --border: #ffffff;
+    --assistant-bg: #000000;
+    --error: #ffb3b3;
+  }
+}
+
+@media (forced-colors: active) {
+  .message {
+    border: 1px solid CanvasText;
+  }
+}
+
 body {
   margin: 0;
 }

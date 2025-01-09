@@ -31,10 +31,10 @@ const PAIRS = [
   ["error", "bg"],
 ];
 
-function checkPalette(palette, label) {
+function checkPalette(palette, label, minimum = 4.5) {
   for (const [fg, bg] of PAIRS) {
     assert.ok(palette[fg] && palette[bg], `${label}: --${fg} and --${bg} are defined`);
-    assert.ok(contrast(palette[fg], palette[bg]) >= 4.5, `${label}: ${fg} on ${bg} is ${contrast(palette[fg], palette[bg]).toFixed(2)}`);
+    assert.ok(contrast(palette[fg], palette[bg]) >= minimum, `${label}: ${fg} on ${bg} is ${contrast(palette[fg], palette[bg]).toFixed(2)}`);
   }
 }
 
@@ -49,4 +49,26 @@ test("a dark palette for prefers-color-scheme keeps the same names and stays rea
   const dark = tokens(css.slice(start, css.indexOf("\n}\n", start)));
   assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).sort());
   checkPalette(dark, "dark");
+});
+
+function block(header) {
+  const start = css.indexOf(header);
+  assert.ok(start !== -1, `no ${header} block`);
+  return tokens(css.slice(start, css.indexOf("\n}\n", start)));
+}
+
+test("a more contrast setting gives light and dark palettes that reach 7 to 1 on every pair", () => {
+  const light = block("@media (prefers-contrast: more) {");
+  const dark = block("@media (prefers-contrast: more) and (prefers-color-scheme: dark) {");
+  checkPalette(light, "contrast light", 7);
+  checkPalette(dark, "contrast dark", 7);
+  assert.deepEqual(Object.keys(light).sort(), Object.keys(dark).sort());
+  assert.ok(contrast(light.border, light.bg) >= 7, "borders stand out too");
+  assert.ok(contrast(dark.border, dark.bg) >= 7, "dark borders stand out too");
+});
+
+test("in forced colors the messages keep an outline, since their backgrounds are replaced", () => {
+  const start = css.indexOf("@media (forced-colors: active)");
+  assert.ok(start !== -1);
+  assert.match(css.slice(start, css.indexOf("\n}\n", start)), /\.message[^}]*border:\s*1px solid CanvasText/);
 });
