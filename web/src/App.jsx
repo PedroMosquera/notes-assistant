@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { citationLabel, describeSources } from "./sources.js";
+import { citationLabel, citationsText, describeSources } from "./sources.js";
 import { applyEvent } from "./reply.js";
 import { activeConversation, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
 import { browserStorage, loadConversations, saveConversations } from "./storage.js";
@@ -265,6 +265,9 @@ export default function App() {
                     <li key={`${c.source}\0${c.section ?? ""}`}>{citationLabel(c)}</li>
                   ))}
                 </ul>
+                <button type="button" className="link copy" onClick={() => copy(`cited-${i}`, citationsText(m.citations))}>
+                  {copyLabel(copied, `cited-${i}`, "Copy citations")}
+                </button>
               </div>
             )}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (

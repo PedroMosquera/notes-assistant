@@ -21,3 +21,5 @@ export function describeCitations(citations) {
   if (citations.length === 0) return "No verified citations.";
   return `Cited: ${joinNames(citations.map(citationLabel))}`;
 }
+
+export const citationsText = (citations) => citations.map(citationLabel).join("\n");

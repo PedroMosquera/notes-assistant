@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addSource, citationLabel, describeCitations, describeSources } from "../src/sources.js";
+import { addSource, citationLabel, citationsText, describeCitations, describeSources } from "../src/sources.js";
 
 test("lists up to three notes and counts the rest", () => {
   assert.equal(describeSources(["a.md"]), "a.md");
@@ -29,4 +29,9 @@ test("lists every citation, and says so when the answer has none that could be v
   );
   assert.equal(describeCitations([{ source: "a.md" }]), "Cited: a.md");
   assert.equal(describeCitations([]), "No verified citations.");
+});
+
+test("the copied citations are one per line, with the section in brackets", () => {
+  assert.equal(citationsText([{ source: "a.md", section: "Flights" }, { source: "b.md" }]), "a.md (Flights)\nb.md");
+  assert.equal(citationsText([]), "");
 });
