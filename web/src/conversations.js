@@ -66,3 +66,13 @@ function bound(state) {
 // randomUUID exists only on secure pages, and localhost is the one this app
 // runs on, but a page opened some other way must not fail for it.
 export const newConversationId = () => globalThis.crypto?.randomUUID?.() ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+
+// Takes the list another tab saved, so that a deletion there holds here too.
+// The conversation open in this tab is kept as it is, with what has been
+// typed in it, and nothing is changed when the lists already agree.
+export function adoptSaved(state, saved) {
+  const active = activeConversation(state);
+  const items = [...saved.items.filter((c) => c.id !== active.id), active].sort((a, b) => b.updatedAt - a.updatedAt);
+  const next = bound({ activeId: active.id, items });
+  return JSON.stringify(next.items) === JSON.stringify(state.items) ? state : next;
+}

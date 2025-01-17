@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CONVERSATIONS, newConversationId, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
+import { MAX_CONVERSATIONS, adoptSaved, newConversationId, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
 
 const user = (content) => ({ role: "user", content });
 const assistant = (content) => ({ role: "assistant", content });
@@ -187,4 +187,29 @@ test("the id comes from crypto.randomUUID where there is one, and is still made 
   withCrypto({ randomUUID: () => "uuid-1" }, () => assert.equal(newConversationId(), "uuid-1"));
   withCrypto({}, () => assert.notEqual(newConversationId(), newConversationId()));
   withCrypto(undefined, () => assert.notEqual(newConversationId(), newConversationId()));
+});
+
+test("takes over the conversations another tab saved, deletions included, and keeps its own active one as it is", () => {
+  let mine = setMessages(emptyState("a", 1), [user("mine")], 2);
+  mine = setMessages(startConversation(mine, "b", 3), [user("b")], 4);
+  mine = selectConversation(mine, "a");
+  const theirs = { activeId: "x", items: [{ id: "n", title: "new", messages: [user("new")], updatedAt: 9 }, { id: "a", title: "mine", messages: [user("their copy")], updatedAt: 5 }] };
+  const adopted = adoptSaved(mine, theirs);
+  assert.deepEqual(ids(adopted), ["n", "a"], "b was deleted there, n is new");
+  assert.equal(adopted.activeId, "a");
+  assert.equal(activeConversation(adopted).messages, activeConversation(mine).messages);
+});
+
+test("my active conversation stays even when the other tab never saw it", () => {
+  const mine = setMessages(emptyState("a", 1), [user("mine")], 2);
+  const adopted = adoptSaved(mine, { activeId: "n", items: [{ id: "n", title: "new", messages: [user("new")], updatedAt: 9 }] });
+  assert.deepEqual(ids(adopted), ["n", "a"], "newest first");
+  assert.equal(adopted.activeId, "a");
+});
+
+test("a blank conversation from the other tab is not adopted, and nothing changed gives the same state back", () => {
+  const mine = setMessages(emptyState("a", 1), [user("mine")], 2);
+  const theirs = { activeId: "z", items: [{ id: "z", title: "New conversation", messages: [], updatedAt: 3 }, ...mine.items] };
+  assert.equal(adoptSaved(mine, theirs), mine);
+  assert.equal(adoptSaved(mine, mine), mine);
 });
