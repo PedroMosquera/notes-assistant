@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { citationLabel, citationsText, describeSources } from "./sources.js";
-import { applyEvent } from "./reply.js";
+import { applyToLast, endReply, retryHistory } from "./reply.js";
 import { activeConversation, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
 import { browserStorage, loadConversations, saveConversations } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
@@ -105,28 +105,18 @@ export default function App() {
       for await (const { event, data } of readChatEvents(res.body)) {
         if (id !== conversation.current) return;
         if (event === "error") throw new ServerError(data.error, data.code, res.headers.get("x-request-id") ?? undefined);
-        setMessages((prev) => {
-          const last = prev[prev.length - 1];
-          const next = applyEvent(last, { event, data });
-          return next === last ? prev : [...prev.slice(0, -1), next];
-        });
+        setMessages((prev) => applyToLast(prev, { event, data }));
       }
       if (id !== conversation.current) return;
       setStatus("idle");
     } catch (err) {
       if (id !== conversation.current) return;
       if (err.name === "AbortError") {
-        setMessages((prev) => {
-          const last = prev[prev.length - 1];
-          return last.content ? [...prev.slice(0, -1), { ...last, partial: "stopped" }] : history;
-        });
+        setMessages((prev) => endReply(prev, history, "stopped"));
         setStatus("idle");
         return;
       }
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        return last.content ? [...prev.slice(0, -1), { ...last, partial: "error" }] : history;
-      });
+      setMessages((prev) => endReply(prev, history, "error"));
       setError(describeError(err));
       setStatus("error");
     }
@@ -282,7 +272,7 @@ export default function App() {
         <div className="error" role="alert">
           <p>{error.text}</p>
           {error.retry && (
-            <button type="button" onClick={() => send(messages.filter((m) => !m.partial))}>
+            <button type="button" onClick={() => send(retryHistory(messages))}>
               Retry
             </button>
           )}

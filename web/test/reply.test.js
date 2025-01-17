@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent } from "../src/reply.js";
+import { applyEvent, applyToLast, endReply, retryHistory } from "../src/reply.js";
 
 const empty = { role: "assistant", content: "" };
 
@@ -37,4 +37,38 @@ test("keeps the notice that the notes were not used for this reply", () => {
   assert.deepEqual(noticed, { role: "assistant", content: "", notice: "No notes this time." });
   assert.equal(applyEvent(empty, { event: "notice", data: {} }), empty);
   assert.equal(applyEvent(empty, { event: "notice", data: { notice: 7 } }), empty);
+});
+
+const q = { role: "user", content: "when?" };
+
+test("applies an event to the last message and leaves the others and the list alone", () => {
+  const list = [q, empty];
+  const next = applyToLast(list, { event: "token", data: { token: "Fri" } });
+  assert.deepEqual(next, [q, { role: "assistant", content: "Fri" }]);
+  assert.equal(next[0], q);
+  assert.deepEqual(list, [q, empty], "the old list is left as it was");
+});
+
+test("an event that changes nothing returns the same list, so the page does not render again", () => {
+  const list = [q, empty];
+  assert.equal(applyToLast(list, { event: "ping", data: {} }), list);
+  assert.equal(applyToLast(list, { event: "done", data: {} }), list);
+});
+
+test("a reply that ended early keeps its text and is marked, whatever the reason", () => {
+  const list = [q, { role: "assistant", content: "Fri" }];
+  assert.deepEqual(endReply(list, [q], "stopped"), [q, { role: "assistant", content: "Fri", partial: "stopped" }]);
+  assert.deepEqual(endReply(list, [q], "error")[1].partial, "error");
+});
+
+test("a reply that ended before any text is dropped, and the conversation goes back to the question", () => {
+  const history = [q];
+  assert.equal(endReply([q, empty], history, "stopped"), history);
+  assert.equal(endReply([q, empty], history, "error"), history);
+});
+
+test("a retry sends the conversation without the replies that were cut off", () => {
+  const cut = { role: "assistant", content: "half", partial: "error" };
+  assert.deepEqual(retryHistory([q, cut]), [q]);
+  assert.deepEqual(retryHistory([q, { role: "assistant", content: "whole" }]), [q, { role: "assistant", content: "whole" }]);
 });
