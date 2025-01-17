@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { citationLabel, citationsText, describeSources } from "./sources.js";
 import { applyToLast, endReply, retryHistory } from "./reply.js";
-import { activeConversation, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
-import { browserStorage, loadConversations, saveConversations } from "./storage.js";
+import { activeConversation, adoptSaved, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
+import { LIST_KEY, browserStorage, loadConversations, saveConversations } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
@@ -73,6 +73,17 @@ export default function App() {
     setStorageFailed(saved === null);
     if (saved?.dropped.length) setLibrary((lib) => saved.dropped.reduce((l, id) => deleteConversation(l, id, newConversationId(), Date.now()), lib));
   }, [library]);
+
+  // Another tab saved its list. A reply arriving here is left alone, since the
+  // list is written when it is complete.
+  useEffect(() => {
+    if (status === "loading") return;
+    const onStorage = (e) => {
+      if (e.key === LIST_KEY) setLibrary((lib) => adoptSaved(lib, loadConversations(browserStorage(), { newId: newConversationId, now: Date.now() })));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [status]);
 
   // Escape stops a reply wherever the focus is, also on the Stop button or a link.
   useEffect(() => {
