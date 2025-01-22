@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { createApp } from "../src/app.js";
 import { createLimiter } from "../src/rate-limit.js";
+import { until } from "./helpers/until.js";
 import { indexInBackground, readyNotes } from "../src/knowledge-state.js";
 
 async function withServer(stream, fn, search, noteCount = 3, readNote) {
@@ -374,7 +375,7 @@ test("tells the model call to stop when the browser goes away", { timeout: 5000 
     });
     await res.body.getReader().read();
     controller.abort();
-    await new Promise((r) => setTimeout(r, 300));
+    await until(() => stopped);
     assert.equal(stopped, true);
   } finally {
     server.closeAllConnections();
@@ -477,7 +478,7 @@ test("logs one line per request with method, path, status and time, never the bo
     });
     await res.text();
     await fetch(`${base}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => lines.length >= 3);
   } finally {
     server.closeAllConnections();
     server.close();
