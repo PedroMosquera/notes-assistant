@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstHit, hitRate, meanReciprocalRank } from "../src/evaluation.js";
+import { evaluate, firstHit, hitRate, meanReciprocalRank } from "../src/evaluation.js";
 
 // A rank is where the first expected note came in the results, 1 for the top,
 // or null when it did not come at all.
@@ -39,4 +39,26 @@ test("the rank is the place of the first chunk from an expected note", () => {
 test("an expected section only counts chunks under that heading", () => {
   assert.equal(firstHit(chunks, [{ source: "sourdough.md", heading: "Sourdough > Loaf" }]), 3);
   assert.equal(firstHit(chunks, [{ source: "sourdough.md", heading: "Sourdough > Oven" }]), null);
+});
+
+test("evaluate asks every question at k and scores the ranks", async () => {
+  const asked = [];
+  const search = async (question, k) => {
+    asked.push([question, k]);
+    return question === "bread?" ? chunks.slice(1) : chunks;
+  };
+  const questions = [
+    { question: "trip?", expect: [{ source: "lisbon-trip.md" }] },
+    { question: "bread?", expect: [{ source: "sourdough.md", heading: "Sourdough > Loaf" }] },
+    { question: "garden?", expect: [{ source: "garden.md" }] },
+  ];
+  const result = await evaluate(search, questions, 6);
+  assert.deepEqual(asked, [["trip?", 6], ["bread?", 6], ["garden?", 6]]);
+  assert.deepEqual(result.results, [
+    { question: "trip?", rank: 1 },
+    { question: "bread?", rank: 2 },
+    { question: "garden?", rank: null },
+  ]);
+  assert.deepEqual(result.hitAt, { 1: 1 / 3, 3: 2 / 3, 6: 2 / 3 });
+  assert.equal(result.mrr, (1 + 1 / 2) / 3);
 });

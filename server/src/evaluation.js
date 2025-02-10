@@ -21,3 +21,13 @@ export function firstHit(chunks, expected) {
   const i = chunks.findIndex((c) => expected.some((e) => e.source === c.source && (e.heading === undefined || e.heading === c.heading)));
   return i === -1 ? null : i + 1;
 }
+
+// search(question, k) is knowledge.search. Questions are asked one at a time,
+// in order, so a run is the same every time with the same embeddings.
+export async function evaluate(search, questions, k) {
+  const results = [];
+  for (const { question, expect } of questions) results.push({ question, rank: firstHit(await search(question, k), expect) });
+  const ranks = results.map((r) => r.rank);
+  const hitAt = Object.fromEntries([...new Set([1, 3, k])].map((n) => [n, hitRate(ranks, n)]));
+  return { results, hitAt, mrr: meanReciprocalRank(ranks) };
+}
