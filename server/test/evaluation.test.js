@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hitRate, meanReciprocalRank } from "../src/evaluation.js";
+import { firstHit, hitRate, meanReciprocalRank } from "../src/evaluation.js";
 
 // A rank is where the first expected note came in the results, 1 for the top,
 // or null when it did not come at all.
@@ -21,4 +21,22 @@ test("mean reciprocal rank counts a miss as zero", () => {
 test("no questions is an error, not a perfect score", () => {
   assert.throws(() => hitRate([], 3), /no questions/);
   assert.throws(() => meanReciprocalRank([]), /no questions/);
+});
+
+const chunks = [
+  { source: "lisbon-trip.md", heading: "Lisbon trip", text: "Flights" },
+  { source: "sourdough.md", heading: "Sourdough > Starter", text: "Feed it" },
+  { source: "sourdough.md", heading: "Sourdough > Loaf", text: "500 g flour" },
+];
+
+test("the rank is the place of the first chunk from an expected note", () => {
+  assert.equal(firstHit(chunks, [{ source: "sourdough.md" }]), 2);
+  assert.equal(firstHit(chunks, [{ source: "lisbon-trip.md" }]), 1);
+  assert.equal(firstHit(chunks, [{ source: "garden.md" }, { source: "sourdough.md" }]), 2);
+  assert.equal(firstHit(chunks, [{ source: "garden.md" }]), null);
+});
+
+test("an expected section only counts chunks under that heading", () => {
+  assert.equal(firstHit(chunks, [{ source: "sourdough.md", heading: "Sourdough > Loaf" }]), 3);
+  assert.equal(firstHit(chunks, [{ source: "sourdough.md", heading: "Sourdough > Oven" }]), null);
 });
