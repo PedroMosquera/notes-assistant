@@ -153,7 +153,7 @@ export default function App() {
   async function reindexNotes() {
     setReindex({ busy: true, text: null });
     try {
-      const res = await fetch("/api/reindex", { method: "POST" });
+      const res = await fetch("/api/reindex", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       if (!res.ok) throw await errorFromResponse(res);
       setReindex({ busy: false, text: describeReindex((await res.json()).changes) });
     } catch (err) {

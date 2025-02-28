@@ -67,7 +67,14 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   });
 
   // reload(previousKnowledge) resolves { knowledge, changes }.
-  app.post("/api/reindex", async (_req, res) => {
+  // The Origin check lets a page on another localhost port through, and it
+  // could send a bodiless or form POST without a preflight. A JSON request
+  // needs one, and this server answers no preflight, so only a page served
+  // through the same origin can start a billed reindex.
+  app.post("/api/reindex", async (req, res) => {
+    if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
+      return res.status(415).json({ error: "Send this request as JSON.", code: "bad_request" });
+    }
     const allowed = reindexLimiter();
     if (!allowed.ok) {
       const seconds = Math.ceil(allowed.retryAfterMs / 1000);

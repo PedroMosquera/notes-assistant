@@ -893,7 +893,8 @@ async function withReindex({ notes, reload, limiter }, fn) {
   const server = createApp({ stream: reply("ok"), notes, reload, reindexLimiter: limiter }).listen(0);
   const base = `http://localhost:${server.address().port}`;
   try {
-    await fn((path = "/api/reindex", method = "POST") => fetch(base + path, { method }).then(async (res) => ({ status: res.status, headers: res.headers, body: await res.json() })));
+    const json = { "Content-Type": "application/json" };
+    await fn((path = "/api/reindex", method = "POST", headers = method === "POST" ? json : {}) => fetch(base + path, { method, headers }).then(async (res) => ({ status: res.status, headers: res.headers, body: await res.json() })));
   } finally {
     server.closeAllConnections();
     server.close();
@@ -932,6 +933,24 @@ test("reindexing says when it cannot run: no notes folder, one already running, 
     assert.equal(res.status, 500);
     assert.equal(res.body.code, "reindex_failed");
     assert.ok(!JSON.stringify(res.body).includes("sk-secret"));
+  });
+});
+
+// A page on another localhost port passes the Origin check, and a POST with no
+// body or a form type is sent without asking first. A JSON request from it
+// needs a preflight, which this server never answers with CORS headers.
+test("reindexing needs a JSON request, so another page cannot start a billed reindex", async () => {
+  const calls = [];
+  const counted = [];
+  const limiter = () => (counted.push(1), { ok: true });
+  await withReindex({ notes: readyNotes({ noteCount: 1 }), reload: async (k) => (calls.push(1), { knowledge: k, changes: noChanges }), limiter }, async (call) => {
+    for (const headers of [{}, { "Content-Type": "text/plain" }, { "Content-Type": "application/x-www-form-urlencoded" }, { "Content-Type": "multipart/form-data; boundary=x" }]) {
+      const res = await call("/api/reindex", "POST", headers);
+      assert.deepEqual([res.status, res.body.code], [415, "bad_request"], JSON.stringify(headers));
+    }
+    assert.deepEqual([calls.length, counted.length], [0, 0]);
+    assert.equal((await call("/api/reindex", "POST", { "Content-Type": "application/json; charset=utf-8" })).status, 200);
+    assert.equal(calls.length, 1);
   });
 });
 
