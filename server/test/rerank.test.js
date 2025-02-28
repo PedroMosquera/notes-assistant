@@ -43,6 +43,15 @@ test("texts that share most but not nearly all words are kept apart", () => {
   assert.equal(nearDuplicate(a, "one two three four five six alpha beta gamma delta"), false);
 });
 
+test("long texts that differ in a date, an amount or a number are kept apart", () => {
+  const flight = "the flight to lisbon leaves on friday may 12 from terminal two and we stay in alfama for four nights";
+  assert.equal(nearDuplicate(flight, flight.replace("12", "13")), false);
+  assert.equal(nearDuplicate(base, `${base} at 240 c`), false);
+  assert.equal(nearDuplicate(`${base} at 240 c`, base), false);
+  assert.equal(nearDuplicate(`${base} at 240 c`, `${base} at 250 c`), false);
+  assert.equal(nearDuplicate(`${base} at 240 c`, `${base} at 240 c too`), true);
+});
+
 test("a text of fewer than eight words is never a near duplicate, even of itself", () => {
   assert.equal(nearDuplicate("trip dates and the budget", "trip dates and the budget"), false);
 });

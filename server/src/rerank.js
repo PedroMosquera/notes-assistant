@@ -21,11 +21,13 @@ const NEAR_DUPLICATE = 0.9;
 const MIN_WORDS = 8;
 
 // Two copies of a note that differ by an edit or two should not each take a
-// place in the prompt. Short texts are never merged: "Flight on May 12" and
-// "Flight on May 13" are different facts.
+// place in the prompt. Short texts are never merged, and neither are texts that
+// differ in a word with a digit: "May 12" and "May 13" are different facts.
 export function nearDuplicate(a, b) {
   const [x, y] = [new Set(words(a)), new Set(words(b))];
   if (x.size < MIN_WORDS || y.size < MIN_WORDS) return false;
+  const differs = (w, other) => !other.has(w) && /\p{N}/u.test(w);
+  if ([...x].some((w) => differs(w, y)) || [...y].some((w) => differs(w, x))) return false;
   let shared = 0;
   for (const w of x) if (y.has(w)) shared += 1;
   return shared / (x.size + y.size - shared) >= NEAR_DUPLICATE;
