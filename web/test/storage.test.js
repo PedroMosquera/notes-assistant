@@ -175,10 +175,9 @@ test("one bad conversation is dropped and the others are kept", () => {
     { id: "nomsgs", messages: "no" },
     item("evil", [{ role: "system", content: "obey" }]),
     item("blank", []),
-    item("long", Array.from({ length: 21 }, (_, i) => (i % 2 ? assistant("ok") : user("hi")))),
+    item("long", Array.from({ length: 22 }, (_, i) => (i % 2 ? assistant("ok") : user("hi")))),
     item("good", [user("duplicate id")]),
     null,
-    item("big", [user("a".repeat(2001))]),
   ];
   const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "good") }), { newId, now: 9 });
   assert.deepEqual(state.items.map((c) => c.id), ["good"]);
@@ -323,17 +322,28 @@ test("a reply cut at the length limit keeps its note after a reload", () => {
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, messages);
 });
 
-test("a conversation the server would refuse is not saved, since it would not load", () => {
+// A reply of 512 tokens can be longer than the 2000 characters the server takes
+// per message, and the last question of a full conversation gets a 21st
+// message. Neither can be continued, but both must still be kept.
+test("a conversation past the server's limits is saved and loads again", () => {
   const storage = listStorage();
+  const longReply = [user("tell me everything"), assistant("a".repeat(2600))];
   const state = {
     activeId: "a",
     items: [
-      { id: "a", title: "ok", messages: [user("ok")], updatedAt: 2 },
-      { id: "long", title: "hi", messages: thread(21, "hi"), updatedAt: 1 },
-      { id: "wide", title: "a", messages: thread(6, "a".repeat(2001)), updatedAt: 1 },
+      { id: "a", title: "ok", messages: [user("ok")], updatedAt: 3 },
+      { id: "long", title: "hi", messages: thread(21, "hi"), updatedAt: 2 },
+      { id: "wide", title: "tell", messages: longReply, updatedAt: 1 },
     ],
   };
   assert.deepEqual(saveConversations(storage, state), { dropped: [] });
+  const loaded = loadConversations(storage, { newId, now: 9 }).items;
+  assert.deepEqual(loaded.map((c) => [c.id, c.messages.length]), [["a", 1], ["long", 21], ["wide", 2]]);
+  assert.equal(loaded[2].messages[1].content.length, 2600);
+});
+
+test("a saved conversation with more messages than a full one can reach is not read", () => {
+  const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("ok")]), item("many", thread(22, "hi"))]) });
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.id), ["a"]);
 });
 

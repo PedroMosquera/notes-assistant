@@ -67,15 +67,18 @@ export const LIST_KEY = "notes-chat.conversations";
 const LIST_VERSION = 2;
 const MAX_LIST_RAW_CHARS = 3_000_000;
 const MAX_ID_CHARS = 64;
+// A conversation past the server's limits cannot be continued but can still be
+// read, so it is kept: a full one plus the reply to its last question.
+const MAX_STORED_MESSAGES = MAX_MESSAGES + 1;
 
 // One saved conversation, or null. A bad one is dropped on its own so that
 // the others survive. The title is made from the messages, not trusted from
 // the file.
 function cleanItem(raw) {
   if (typeof raw?.id !== "string" || raw.id.length === 0 || raw.id.length > MAX_ID_CHARS) return null;
-  if (!Array.isArray(raw.messages) || raw.messages.length === 0 || raw.messages.length > MAX_MESSAGES) return null;
+  if (!Array.isArray(raw.messages) || raw.messages.length === 0 || raw.messages.length > MAX_STORED_MESSAGES) return null;
   const messages = raw.messages.map(cleanMessage);
-  if (messages.includes(null) || !withinServerLimits(messages)) return null;
+  if (messages.includes(null)) return null;
   return { id: raw.id, title: titleFrom(messages), messages, updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0 };
 }
 
@@ -118,7 +121,7 @@ const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code ==
 export function saveConversations(storage, state) {
   const items = state.items
     .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
-    .filter((c) => c.messages.length > 0 && withinServerLimits(c.messages));
+    .filter((c) => c.messages.length > 0);
   const dropped = [];
   for (;;) {
     try {
