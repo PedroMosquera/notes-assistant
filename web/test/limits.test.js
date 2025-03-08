@@ -28,3 +28,10 @@ test("the limits are the server's: 20 messages, 2000 characters each, 12000 in t
   assert.equal(withinServerLimits(thread(1, "a".repeat(2001))), false);
   assert.equal(withinServerLimits(thread(7, "a".repeat(1800))), false);
 });
+
+test("an earlier reply may be up to 4000 characters, a question only 2000, as on the server", () => {
+  const reply = (n) => [{ role: "user", content: "q" }, { role: "assistant", content: "a".repeat(n) }, { role: "user", content: "and?" }];
+  assert.equal(withinServerLimits(reply(4000)), true);
+  assert.equal(withinServerLimits(reply(4001)), false);
+  assert.equal(withinServerLimits([{ role: "user", content: "a".repeat(2001) }]), false);
+});

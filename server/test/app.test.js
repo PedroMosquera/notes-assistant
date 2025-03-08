@@ -131,6 +131,24 @@ test("enforces limits on message count, message length and total length", async 
   assert.equal(calls, 1);
 });
 
+// A reply can be 512 tokens, which is often more than 2000 characters, and the
+// conversation must still go on after it.
+test("an earlier reply may be up to 4000 characters, a question only 2000", async () => {
+  let calls = 0;
+  await withServer(
+    async () => {
+      calls += 1;
+    },
+    async (post) => {
+      const after = (reply) => ({ messages: [user("q"), { role: "assistant", content: reply }, user("and?")] });
+      assert.equal((await post(after("a".repeat(4000)))).status, 200);
+      assert.equal((await post(after("a".repeat(4001)))).status, 400);
+      assert.equal((await post({ messages: [user("a".repeat(2001))] })).status, 400);
+    }
+  );
+  assert.equal(calls, 1);
+});
+
 test("concurrent conversations do not see each other's tokens", async () => {
   await withServer(
     async (m, onToken) => {

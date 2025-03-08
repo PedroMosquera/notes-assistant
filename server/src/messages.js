@@ -1,6 +1,8 @@
 const ROLES = new Set(["user", "assistant"]);
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 2000;
+// A reply of 512 tokens is often more than 2000 characters.
+const MAX_REPLY_LENGTH = 4000;
 const MAX_TOTAL_LENGTH = 12000;
 
 // Returns { messages } with only role and trimmed content kept, or { error }.
@@ -25,7 +27,7 @@ export function parseMessages(input) {
     }
     const content = m.content.trim();
     total += content.length;
-    if (content.length > MAX_MESSAGE_LENGTH || total > MAX_TOTAL_LENGTH) {
+    if (content.length > (m.role === "assistant" ? MAX_REPLY_LENGTH : MAX_MESSAGE_LENGTH) || total > MAX_TOTAL_LENGTH) {
       return { error: "The conversation is too long." };
     }
     messages.push({ role: m.role, content });

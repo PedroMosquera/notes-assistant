@@ -1,12 +1,14 @@
-// The server refuses more than 20 messages, 2000 characters each and 12000 in
-// total, so a longer conversation could be shown but never continued.
+// The server refuses more than 20 messages, 2000 characters a question, 4000 a
+// reply and 12000 in total, so a longer conversation could be shown but never
+// continued.
 export const MAX_MESSAGES = 20;
 export const MAX_MESSAGE_CHARS = 2000;
+const MAX_REPLY_CHARS = 4000;
 export const MAX_TOTAL_CHARS = 12_000;
 
 export const withinServerLimits = (messages) =>
   messages.length <= MAX_MESSAGES &&
-  messages.every((m) => m.content.length <= MAX_MESSAGE_CHARS) &&
+  messages.every((m) => m.content.length <= (m.role === "assistant" ? MAX_REPLY_CHARS : MAX_MESSAGE_CHARS)) &&
   messages.reduce((n, m) => n + m.content.length, 0) <= MAX_TOTAL_CHARS;
 
 // A warning before the server would answer "too long", or null. The next
