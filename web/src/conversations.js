@@ -34,18 +34,23 @@ export function setMessages(state, messages, now) {
 // An empty conversation is reused rather than stacking up blank ones.
 export function startConversation(state, id, now) {
   if (activeConversation(state).messages.length === 0) return state;
-  return bound({ activeId: id, items: [{ id, title: UNTITLED, messages: [], updatedAt: now }, ...state.items] });
+  return bound({ ...state, activeId: id, items: [{ id, title: UNTITLED, messages: [], updatedAt: now }, ...state.items] });
 }
 
 export function selectConversation(state, id) {
   return state.items.some((c) => c.id === id) ? bound({ ...state, activeId: id }) : state;
 }
 
+export const MAX_DELETED = 100;
+
+// A deleted conversation is remembered as { id, at }, newest first, so that a
+// tab that still has it does not save it back.
 export function deleteConversation(state, id, newId, now) {
   if (!state.items.some((c) => c.id === id)) return state;
+  const deleted = [{ id, at: now }, ...(state.deleted ?? []).filter((d) => d.id !== id)].slice(0, MAX_DELETED);
   const items = state.items.filter((c) => c.id !== id);
-  if (items.length === 0) return emptyState(newId, now);
-  return { activeId: state.activeId === id ? items[0].id : state.activeId, items };
+  if (items.length === 0) return { ...emptyState(newId, now), deleted };
+  return { activeId: state.activeId === id ? items[0].id : state.activeId, items, deleted };
 }
 
 const textSize = (c) => c.messages.reduce((n, m) => n + m.content.length, 0);

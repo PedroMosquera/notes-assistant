@@ -1,4 +1,4 @@
-import { MAX_CONVERSATIONS, titleFrom, UNTITLED } from "./conversations.js";
+import { MAX_CONVERSATIONS, MAX_DELETED, titleFrom, UNTITLED } from "./conversations.js";
 import { MAX_MESSAGES, withinServerLimits } from "./limits.js";
 
 export const STORAGE_KEY = "notes-chat.conversation";
@@ -82,7 +82,13 @@ function cleanItem(raw) {
   return { id: raw.id, title: titleFrom(messages), messages, updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0 };
 }
 
-// The saved conversations as { activeId, items }, always with an active one.
+const cleanDeleted = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((d) => typeof d?.id === "string" && d.id.length > 0 && d.id.length <= MAX_ID_CHARS && Number.isFinite(d.at))
+    .map(({ id, at }) => ({ id, at }))
+    .slice(0, MAX_DELETED);
+
+// The saved conversations as { activeId, items, deleted }, always with an active one.
 // Without a list, the single conversation an older version saved becomes the
 // first one. newId and now make the conversation that has no saved id.
 export function loadConversations(storage, { newId, now }) {
@@ -97,9 +103,10 @@ export function loadConversations(storage, { newId, now }) {
           .map(cleanItem)
           .filter((c) => c && !seen.has(c.id) && seen.add(c.id))
           .slice(0, MAX_CONVERSATIONS);
-        if (items.some((c) => c.id === saved.activeId)) return { activeId: saved.activeId, items };
+        const deleted = cleanDeleted(saved.deleted);
+        if (items.some((c) => c.id === saved.activeId)) return { activeId: saved.activeId, items, deleted };
         const blank = fresh();
-        return { activeId: blank.id, items: [blank, ...items.slice(0, MAX_CONVERSATIONS - 1)] };
+        return { activeId: blank.id, items: [blank, ...items.slice(0, MAX_CONVERSATIONS - 1)], deleted };
       }
     }
   } catch {
@@ -107,7 +114,7 @@ export function loadConversations(storage, { newId, now }) {
   }
   const older = loadConversation(storage);
   const first = older.length > 0 ? { ...fresh(), messages: older, title: titleFrom(older) } : fresh();
-  return { activeId: first.id, items: [first] };
+  return { activeId: first.id, items: [first], deleted: [] };
 }
 
 const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code === 22;
@@ -115,18 +122,19 @@ const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code ==
 // Returns null when nothing was stored, or { dropped } with the ids of the
 // conversations left out to make it fit. A full storage drops the oldest
 // conversation that is not active and tries again. Empty conversations are
-// not worth keeping, and a list with none removes the saved one. Replies cut
-// off by Stop or an error are left out. Storage can be disabled or refuse,
-// and the chat must keep working either way.
+// not worth keeping, and a list with none and no deletions removes the saved
+// one. Replies cut off by Stop or an error are left out. Storage can be
+// disabled or refuse, and the chat must keep working either way.
 export function saveConversations(storage, state) {
   const items = state.items
     .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
     .filter((c) => c.messages.length > 0);
+  const deleted = cleanDeleted(state.deleted);
   const dropped = [];
   for (;;) {
     try {
-      if (items.length === 0) storage.removeItem(LIST_KEY);
-      else storage.setItem(LIST_KEY, JSON.stringify({ version: LIST_VERSION, activeId: state.activeId, items }));
+      if (items.length === 0 && deleted.length === 0) storage.removeItem(LIST_KEY);
+      else storage.setItem(LIST_KEY, JSON.stringify({ version: LIST_VERSION, activeId: state.activeId, items, deleted }));
       clearConversation(storage);
       return { dropped };
     } catch (err) {

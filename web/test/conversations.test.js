@@ -95,8 +95,26 @@ test("deleting the active conversation activates the newest of the rest, or star
   const afterC = deleteConversation(state, "c", "x", 6);
   assert.deepEqual([ids(afterC), afterC.activeId], [["b", "a"], "b"]);
   const last = deleteConversation(emptyState("a", 1), "a", "x", 7);
-  assert.deepEqual(last, emptyState("x", 7));
+  assert.deepEqual(last, { ...emptyState("x", 7), deleted: [{ id: "a", at: 7 }] });
   assert.equal(deleteConversation(state, "nope", "x", 8), state);
+});
+
+// Another tab that still has a deleted conversation must not save it back.
+test("deleting remembers the id and the time, newest first, and the other reducers keep that list", () => {
+  let state = setMessages(emptyState("a", 1), [user("q")], 2);
+  state = setMessages(startConversation(state, "b", 3), [user("r")], 4);
+  state = setMessages(startConversation(state, "c", 5), [user("s")], 6);
+  state = deleteConversation(deleteConversation(state, "a", "x", 7), "b", "x", 8);
+  assert.deepEqual(state.deleted, [{ id: "b", at: 8 }, { id: "a", at: 7 }]);
+  state = selectConversation(setMessages(startConversation(state, "d", 9), [user("t")], 10), "c");
+  assert.deepEqual(state.deleted, [{ id: "b", at: 8 }, { id: "a", at: 7 }]);
+});
+
+test("at most 100 deletions are remembered", () => {
+  let state = setMessages(emptyState("c0", 0), [user("q")], 0);
+  for (let i = 1; i <= 105; i += 1) state = deleteConversation(setMessages(startConversation(state, `c${i}`, i), [user("q")], i), `c${i - 1}`, "x", i);
+  assert.equal(state.deleted.length, 100);
+  assert.deepEqual(state.deleted[0], { id: "c104", at: 105 });
 });
 
 test("the reducers never change the state they are given", () => {

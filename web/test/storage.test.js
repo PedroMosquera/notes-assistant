@@ -155,7 +155,7 @@ test("loads the saved conversations with titles taken from the messages, not fro
 });
 
 test("starts with one empty conversation when nothing is saved or storage is missing", () => {
-  const empty = { activeId: "fresh", items: [{ id: "fresh", title: "New conversation", messages: [], updatedAt: 9 }] };
+  const empty = { activeId: "fresh", items: [{ id: "fresh", title: "New conversation", messages: [], updatedAt: 9 }], deleted: [] };
   assert.deepEqual(loadConversations(listStorage(), { newId, now: 9 }), empty);
   assert.deepEqual(loadConversations(undefined, { newId, now: 9 }), empty);
 });
@@ -356,4 +356,20 @@ test("keeps a reply's notice through a save and a load, and drops a conversation
     const raw = listOf([item("a", [user("q"), { role: "assistant", content: "a", notice }])]);
     assert.deepEqual(loadConversations(listStorage({ [LIST_KEY]: raw }), { newId, now: 9 }).items.map((c) => c.id), ["fresh"], String(notice).slice(0, 10));
   }
+});
+
+test("the deletions are saved with the list and read back, and bad entries among them are dropped", () => {
+  const storage = listStorage();
+  const state = { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q")], updatedAt: 4 }], deleted: [{ id: "b", at: 3 }] };
+  saveConversations(storage, state);
+  assert.deepEqual(loadConversations(storage, { newId, now: 9 }).deleted, [{ id: "b", at: 3 }]);
+  const odd = JSON.stringify({ version: 2, activeId: "a", items: [item("a", [user("q")])], deleted: [{ id: "b", at: 3 }, { id: 5, at: 1 }, { id: "c" }, null, { id: "x".repeat(65), at: 1 }] });
+  assert.deepEqual(loadConversations(listStorage({ [LIST_KEY]: odd }), { newId, now: 9 }).deleted, [{ id: "b", at: 3 }]);
+  assert.deepEqual(loadConversations(listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])]) }), { newId, now: 9 }).deleted, []);
+});
+
+test("a list with nothing left but deletions is still saved, so the deletions reach the other tabs", () => {
+  const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])]) });
+  saveConversations(storage, { activeId: "n", items: [{ id: "n", title: "x", messages: [], updatedAt: 5 }], deleted: [{ id: "a", at: 5 }] });
+  assert.deepEqual(JSON.parse(storage.data.get(LIST_KEY)).deleted, [{ id: "a", at: 5 }]);
 });
