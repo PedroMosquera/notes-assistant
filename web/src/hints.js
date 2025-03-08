@@ -38,4 +38,4 @@ export function liveStatus({ status, last, copied }) {
 // or with site data blocked, and the page would otherwise look as if it were
 // kept.
 export const saveNotice = ({ failed, hasMessages }) =>
-  failed && hasMessages ? "This conversation is not kept in this browser, so it is gone when the page closes." : null;
+  failed && hasMessages ? "The latest changes could not be saved in this browser, so closing the page loses them." : null;

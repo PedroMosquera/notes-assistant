@@ -38,8 +38,9 @@ test("the shown hint names only keys that do something in that state", () => {
   }
 });
 
-test("warns that a conversation is not kept when the browser would not store it", () => {
-  assert.match(saveNotice({ failed: true, hasMessages: true }), /not kept in this browser/);
+test("warns that the latest changes are lost on close when the browser would not store them", () => {
+  // A failed save leaves the copy saved before it, which comes back on reload.
+  assert.equal(saveNotice({ failed: true, hasMessages: true }), "The latest changes could not be saved in this browser, so closing the page loses them.");
   assert.equal(saveNotice({ failed: true, hasMessages: false }), null);
   assert.equal(saveNotice({ failed: false, hasMessages: true }), null);
 });
