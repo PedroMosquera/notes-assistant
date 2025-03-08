@@ -7,7 +7,7 @@ export function describeNotes(info) {
   const state = info.state ?? (info.noteCount > 0 ? "ready" : "off");
   if (state === "indexing") return "Indexing notes. You can chat now, replies come without them until it is done.";
   if (state === "failed" && info.refreshing) return "Reading the notes folder again.";
-  if (state === "failed") return "The notes could not be loaded. Replies come from the model alone. Check NOTES_DIR and the server log, then restart the server.";
+  if (state === "failed") return "The notes could not be loaded. Replies come from the model alone. Check the server log, fix the folder and use Read notes again. A changed NOTES_DIR needs a server restart.";
   if (info.refreshing) return info.noteCount > 0 ? `${count(info.noteCount)} loaded. Reading the folder again.` : "Reading the notes folder again.";
   if (info.noteCount > 0) return `${count(info.noteCount)} loaded`;
   return state === "off"
