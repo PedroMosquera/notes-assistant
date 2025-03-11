@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { citationLabel, citationsText, describeSources } from "./sources.js";
 import { applyToLast, endReply, retryHistory } from "./reply.js";
-import { activeConversation, deleteConversation, mergeLibraries, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
-import { LIST_KEY, browserStorage, loadConversations, saveConversations } from "./storage.js";
+import { activeConversation, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
+import { LIST_KEY, browserStorage, loadConversations } from "./storage.js";
+import { afterStorageEvent, persist } from "./sync.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
@@ -68,24 +69,31 @@ export default function App() {
     if (status === "idle") setLibrary((lib) => (activeConversation(lib).messages === messages ? lib : storeMessages(lib, messages, Date.now())));
   }, [messages, status]);
 
+  // The other tabs' changes are taken in at once, also while a reply arrives,
+  // but the open conversation is left as it is until the reply is done.
+  const busy = useRef(false);
+  busy.current = status !== "idle";
+  const syncOptions = () => ({ busy: busy.current, newId: newConversationId, now: Date.now() });
+
   useEffect(() => {
-    const saved = saveConversations(browserStorage(), library);
-    setStorageFailed(saved === null);
-    if (saved?.dropped.length) setLibrary((lib) => saved.dropped.reduce((l, id) => deleteConversation(l, id, newConversationId(), Date.now()), lib));
+    const { lib, failed } = persist(library, browserStorage(), syncOptions());
+    setStorageFailed(failed);
+    setLibrary((current) => (current === library ? lib : current));
   }, [library]);
 
-  // Another tab saved its list. A reply arriving here is left alone, since the
-  // list is written when it is complete.
   useEffect(() => {
-    if (status === "loading") return;
     const onStorage = (e) => {
-      if (e.key !== LIST_KEY) return;
-      const options = { newId: newConversationId, now: Date.now() };
-      setLibrary((lib) => mergeLibraries(lib, loadConversations(browserStorage(), options), { ...options, keepActive: true }));
+      if (e.key === LIST_KEY) setLibrary((lib) => afterStorageEvent(lib, browserStorage(), syncOptions()));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [status]);
+  }, []);
+
+  // A newer copy of the open conversation from another tab is shown here.
+  useEffect(() => {
+    const active = activeConversation(library);
+    if (!busy.current && active.messages !== messages) setMessages(active.messages);
+  }, [library]);
 
   // Escape stops a reply wherever the focus is, also on the Stop button or a link.
   useEffect(() => {
