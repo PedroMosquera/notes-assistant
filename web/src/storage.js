@@ -1,4 +1,4 @@
-import { MAX_CONVERSATIONS, MAX_DELETED, titleFrom, UNTITLED } from "./conversations.js";
+import { MAX_CONVERSATIONS, MAX_DELETED, mergeLibraries, newConversationId, titleFrom, UNTITLED } from "./conversations.js";
 import { MAX_MESSAGES, withinServerLimits } from "./limits.js";
 
 export const STORAGE_KEY = "notes-chat.conversation";
@@ -88,29 +88,36 @@ const cleanDeleted = (raw) =>
     .map(({ id, at }) => ({ id, at }))
     .slice(0, MAX_DELETED);
 
+// The saved list as { activeId, items, deleted }, or null when there is none
+// that can be read. Storage that cannot be read or parsed reads as nothing saved.
+function readList(storage) {
+  try {
+    const raw = storage.getItem(LIST_KEY);
+    if (!raw || raw.length > MAX_LIST_RAW_CHARS) return null;
+    const saved = JSON.parse(raw);
+    if (saved?.version !== LIST_VERSION || !Array.isArray(saved.items)) return null;
+    const seen = new Set();
+    const items = saved.items
+      .map(cleanItem)
+      .filter((c) => c && !seen.has(c.id) && seen.add(c.id))
+      .slice(0, MAX_CONVERSATIONS);
+    return { activeId: saved.activeId, items, deleted: cleanDeleted(saved.deleted) };
+  } catch {
+    return null;
+  }
+}
+
 // The saved conversations as { activeId, items, deleted }, always with an active one.
 // Without a list, the single conversation an older version saved becomes the
 // first one. newId and now make the conversation that has no saved id.
 export function loadConversations(storage, { newId, now }) {
   const fresh = () => ({ id: newId(), title: UNTITLED, messages: [], updatedAt: now });
-  try {
-    const raw = storage.getItem(LIST_KEY);
-    if (raw && raw.length <= MAX_LIST_RAW_CHARS) {
-      const saved = JSON.parse(raw);
-      if (saved?.version === LIST_VERSION && Array.isArray(saved.items)) {
-        const seen = new Set();
-        const items = saved.items
-          .map(cleanItem)
-          .filter((c) => c && !seen.has(c.id) && seen.add(c.id))
-          .slice(0, MAX_CONVERSATIONS);
-        const deleted = cleanDeleted(saved.deleted);
-        if (items.some((c) => c.id === saved.activeId)) return { activeId: saved.activeId, items, deleted };
-        const blank = fresh();
-        return { activeId: blank.id, items: [blank, ...items.slice(0, MAX_CONVERSATIONS - 1)], deleted };
-      }
-    }
-  } catch {
-    // Storage that cannot be read or parsed reads as nothing saved.
+  const saved = readList(storage);
+  if (saved) {
+    const { activeId, items, deleted } = saved;
+    if (items.some((c) => c.id === activeId)) return { activeId, items, deleted };
+    const blank = fresh();
+    return { activeId: blank.id, items: [blank, ...items.slice(0, MAX_CONVERSATIONS - 1)], deleted };
   }
   const older = loadConversation(storage);
   const first = older.length > 0 ? { ...fresh(), messages: older, title: titleFrom(older) } : fresh();
@@ -119,13 +126,17 @@ export function loadConversations(storage, { newId, now }) {
 
 const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code === 22;
 
-// Returns null when nothing was stored, or { dropped } with the ids of the
-// conversations left out to make it fit. A full storage drops the oldest
-// conversation that is not active and tries again. Empty conversations are
-// not worth keeping, and a list with none and no deletions removes the saved
-// one. Replies cut off by Stop or an error are left out. Storage can be
-// disabled or refuse, and the chat must keep working either way.
-export function saveConversations(storage, state) {
+// Returns null when nothing was stored, or { dropped, saved }: the ids of the
+// conversations left out to make it fit, and the state that was written. The
+// list another tab saved is merged in first, so an older copy here never
+// overwrites a newer one there and a deletion there holds. A full storage
+// drops the oldest conversation that is not active and tries again. Empty
+// conversations are not worth keeping, and a list with none and no deletions
+// removes the saved one. Replies cut off by Stop or an error are left out.
+// Storage can be disabled or refuse, and the chat must keep working either way.
+export function saveConversations(storage, local, { newId = newConversationId, now = Date.now() } = {}) {
+  const stored = readList(storage);
+  const state = stored ? mergeLibraries(local, stored, { newId, now }) : local;
   const items = state.items
     .map((c) => ({ id: c.id, title: c.title, messages: c.messages.filter((m) => !m.partial).map(cleanMessage).filter(Boolean), updatedAt: c.updatedAt }))
     .filter((c) => c.messages.length > 0);
@@ -136,7 +147,7 @@ export function saveConversations(storage, state) {
       if (items.length === 0 && deleted.length === 0) storage.removeItem(LIST_KEY);
       else storage.setItem(LIST_KEY, JSON.stringify({ version: LIST_VERSION, activeId: state.activeId, items, deleted }));
       clearConversation(storage);
-      return { dropped };
+      return { dropped, saved: { ...state, items: state.items.filter((c) => !dropped.includes(c.id)) } };
     } catch (err) {
       const oldest = isQuotaError(err) ? items.filter((c) => c.id !== state.activeId).sort((a, b) => a.updatedAt - b.updatedAt)[0] : undefined;
       if (!oldest) return null;
