@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluate, firstHit, hitRate, meanReciprocalRank } from "../src/evaluation.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import { evaluate, firstHit, formatReport, hitRate, meanReciprocalRank } from "../src/evaluation.js";
 
 // A rank is where the first expected note came in the results, 1 for the top,
 // or null when it did not come at all.
@@ -61,4 +64,34 @@ test("evaluate asks every question at k and scores the ranks", async () => {
   ]);
   assert.deepEqual(result.hitAt, { 1: 1 / 3, 3: 2 / 3, 6: 2 / 3 });
   assert.equal(result.mrr, (1 + 1 / 2) / 3);
+});
+
+test("the report gives the scores and lists each question that missed the top place", () => {
+  const report = formatReport({
+    results: [
+      { question: "trip?", rank: 1 },
+      { question: "bread?", rank: 2 },
+      { question: "garden?", rank: null },
+    ],
+    hitAt: { 1: 1 / 3, 3: 2 / 3, 6: 2 / 3 },
+    mrr: 0.5,
+  });
+  assert.deepEqual(report.split("\n"), [
+    "3 questions",
+    "hit@1  0.33",
+    "hit@3  0.67",
+    "hit@6  0.67",
+    "MRR    0.50",
+    "Not first:",
+    "  2     bread?",
+    "  miss  garden?",
+  ]);
+});
+
+test("npm run eval scores the sample notes with no API key set", async () => {
+  const server = fileURLToPath(new URL("..", import.meta.url));
+  const { stdout } = await promisify(execFile)(process.execPath, ["scripts/eval.js"], { cwd: server, env: { PATH: process.env.PATH } });
+  assert.match(stdout, /stand-in/);
+  assert.match(stdout, /^hit@1  [01]\.\d\d$/m);
+  assert.match(stdout, /^MRR    [01]\.\d\d$/m);
 });

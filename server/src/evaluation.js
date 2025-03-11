@@ -31,3 +31,15 @@ export async function evaluate(search, questions, k) {
   const hitAt = Object.fromEntries([...new Set([1, 3, k])].map((n) => [n, hitRate(ranks, n)]));
   return { results, hitAt, mrr: meanReciprocalRank(ranks) };
 }
+
+const score = (x) => x.toFixed(2);
+
+export function formatReport({ results, hitAt, mrr }) {
+  const notFirst = results.filter((r) => r.rank !== 1);
+  return [
+    `${results.length} questions`,
+    ...Object.entries(hitAt).map(([n, rate]) => `hit@${n}`.padEnd(7) + score(rate)),
+    `MRR    ${score(mrr)}`,
+    ...(notFirst.length > 0 ? ["Not first:", ...notFirst.map((r) => `  ${String(r.rank ?? "miss").padEnd(6)}${r.question}`)] : []),
+  ].join("\n");
+}
