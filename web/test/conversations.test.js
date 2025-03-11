@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CONVERSATIONS, adoptSaved, newConversationId, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
+import { MAX_CONVERSATIONS, mergeLibraries, newConversationId, MAX_STORED_CHARS, UNTITLED, activeConversation, deleteConversation, emptyState, selectConversation, setMessages, startConversation, titleFrom } from "../src/conversations.js";
 
 const user = (content) => ({ role: "user", content });
 const assistant = (content) => ({ role: "assistant", content });
@@ -207,27 +207,52 @@ test("the id comes from crypto.randomUUID where there is one, and is still made 
   withCrypto(undefined, () => assert.notEqual(newConversationId(), newConversationId()));
 });
 
-test("takes over the conversations another tab saved, deletions included, and keeps its own active one as it is", () => {
-  let mine = setMessages(emptyState("a", 1), [user("mine")], 2);
-  mine = setMessages(startConversation(mine, "b", 3), [user("b")], 4);
-  mine = selectConversation(mine, "a");
-  const theirs = { activeId: "x", items: [{ id: "n", title: "new", messages: [user("new")], updatedAt: 9 }, { id: "a", title: "mine", messages: [user("their copy")], updatedAt: 5 }] };
-  const adopted = adoptSaved(mine, theirs);
-  assert.deepEqual(ids(adopted), ["n", "a"], "b was deleted there, n is new");
-  assert.equal(adopted.activeId, "a");
-  assert.equal(activeConversation(adopted).messages, activeConversation(mine).messages);
+const conv = (id, text, updatedAt, n = 1) => ({ id, title: text, messages: Array.from({ length: n }, (_, i) => (i % 2 ? assistant(text) : user(text))), updatedAt });
+const merge = (mine, theirs, keepActive = false) => mergeLibraries(mine, theirs, { newId: () => "blank", now: 50, keepActive });
+
+test("each conversation comes from the tab that changed it last, newest first", () => {
+  const mine = { activeId: "a", items: [conv("b", "mine b", 4), conv("a", "mine a", 2)], deleted: [] };
+  const theirs = { activeId: "c", items: [conv("a", "their a", 5), conv("c", "their c", 3)], deleted: [] };
+  const merged = merge(mine, theirs);
+  assert.deepEqual(merged.items.map((c) => [c.id, c.title]), [["a", "their a"], ["b", "mine b"], ["c", "their c"]]);
+  assert.equal(merged.activeId, "a");
 });
 
-test("my active conversation stays even when the other tab never saw it", () => {
-  const mine = setMessages(emptyState("a", 1), [user("mine")], 2);
-  const adopted = adoptSaved(mine, { activeId: "n", items: [{ id: "n", title: "new", messages: [user("new")], updatedAt: 9 }] });
-  assert.deepEqual(ids(adopted), ["n", "a"], "newest first");
-  assert.equal(adopted.activeId, "a");
+// Tabs A and B both had X. A added two turns to X and started Z. B, still
+// with its old copy of X, must take A's X and not write the old one back.
+test("a stale copy of the open conversation gives way to the newer one", () => {
+  const b = { activeId: "x", items: [conv("x", "x", 1, 2)], deleted: [] };
+  const stored = { activeId: "z", items: [conv("z", "z", 3), conv("x", "x", 2, 4)], deleted: [] };
+  const merged = merge(b, stored);
+  assert.equal(activeConversation(merged).messages.length, 4);
+  assert.deepEqual(ids(merged), ["z", "x"]);
 });
 
-test("a blank conversation from the other tab is not adopted, and nothing changed gives the same state back", () => {
-  const mine = setMessages(emptyState("a", 1), [user("mine")], 2);
-  const theirs = { activeId: "z", items: [{ id: "z", title: "New conversation", messages: [], updatedAt: 3 }, ...mine.items] };
-  assert.equal(adoptSaved(mine, theirs), mine);
-  assert.equal(adoptSaved(mine, mine), mine);
+test("a deletion in either tab removes a conversation not changed since, and the deletions are kept", () => {
+  const mine = { activeId: "a", items: [conv("a", "a", 9), conv("b", "b", 4), conv("c", "c", 6), conv("e", "e", 5)], deleted: [{ id: "d", at: 2 }] };
+  const theirs = { activeId: "a", items: [conv("a", "a", 9)], deleted: [{ id: "b", at: 5 }, { id: "c", at: 5 }, { id: "e", at: 5 }, { id: "d", at: 1 }] };
+  const merged = merge(mine, theirs);
+  assert.deepEqual(ids(merged), ["a", "c"], "c changed here after it was deleted there");
+  assert.deepEqual(merged.deleted, [{ id: "b", at: 5 }, { id: "c", at: 5 }, { id: "e", at: 5 }, { id: "d", at: 2 }]);
+});
+
+test("an open conversation deleted in another tab makes way for a blank one, unless it must be kept", () => {
+  const mine = { activeId: "a", items: [conv("a", "a", 3), conv("b", "b", 2)], deleted: [] };
+  const theirs = { activeId: "b", items: [conv("b", "b", 2), conv("a", "newer a", 4)], deleted: [{ id: "a", at: 5 }] };
+  const merged = merge(mine, theirs);
+  assert.deepEqual([merged.activeId, activeConversation(merged).messages], ["blank", []]);
+  assert.deepEqual(ids(merged), ["blank", "b"]);
+  const kept = merge(mine, theirs, true);
+  assert.equal(kept.activeId, "a");
+  assert.equal(activeConversation(kept), mine.items[0], "while a reply arrives the open one is left as it is");
+  assert.equal(activeConversation(merge(mine, { ...theirs, deleted: [] }, true)), mine.items[0]);
+});
+
+test("a blank conversation from the other tab is not taken, a tie keeps mine, and nothing changed gives the same state back", () => {
+  const mine = { activeId: "a", items: [conv("a", "mine", 2)], deleted: [] };
+  const theirs = { activeId: "z", items: [{ id: "z", title: "New conversation", messages: [], updatedAt: 3 }, conv("a", "theirs", 2)], deleted: [] };
+  assert.equal(merge(mine, theirs), mine);
+  assert.equal(merge(mine, mine), mine);
+  const older = { activeId: "a", items: [conv("a", "mine", 2)] };
+  assert.equal(merge(older, { activeId: "a", items: [] }).items[0], older.items[0]);
 });

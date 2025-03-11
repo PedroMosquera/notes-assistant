@@ -72,12 +72,25 @@ function bound(state) {
 // runs on, but a page opened some other way must not fail for it.
 export const newConversationId = () => globalThis.crypto?.randomUUID?.() ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
-// Takes the list another tab saved, so that a deletion there holds here too.
-// The conversation open in this tab is kept as it is, with what has been
-// typed in it, and nothing is changed when the lists already agree.
-export function adoptSaved(state, saved) {
-  const active = activeConversation(state);
-  const items = [...saved.items.filter((c) => c.id !== active.id), active].sort((a, b) => b.updatedAt - a.updatedAt);
-  const next = bound({ activeId: active.id, items });
-  return JSON.stringify(next.items) === JSON.stringify(state.items) ? state : next;
+// Joins this tab's conversations with the ones another tab saved. Each one
+// comes from whichever side changed it last (a tie keeps this tab's), and one
+// deleted on either side after its last change is left out. keepActive leaves
+// the open conversation exactly as it is, for while a reply arrives in it.
+// When nothing changes, the same state is returned.
+export function mergeLibraries(mine, theirs, { newId, now, keepActive = false }) {
+  const deletedAt = new Map();
+  for (const d of [...(mine.deleted ?? []), ...(theirs.deleted ?? [])]) deletedAt.set(d.id, Math.max(deletedAt.get(d.id) ?? -Infinity, d.at));
+  const deleted = [...deletedAt].map(([id, at]) => ({ id, at })).sort((a, b) => b.at - a.at).slice(0, MAX_DELETED);
+  const newest = new Map();
+  for (const c of [...mine.items, ...theirs.items]) if (!newest.has(c.id) || c.updatedAt > newest.get(c.id).updatedAt) newest.set(c.id, c);
+  const own = activeConversation(mine);
+  if (keepActive) newest.set(own.id, own);
+  const items = [...newest.values()].filter((c) => (keepActive && c.id === own.id) || !(c.updatedAt <= (deletedAt.get(c.id) ?? -Infinity)));
+  let activeId = mine.activeId;
+  if (!items.some((c) => c.id === activeId)) {
+    activeId = newId();
+    items.push({ id: activeId, title: UNTITLED, messages: [], updatedAt: now });
+  }
+  const next = bound({ activeId, items: items.sort((a, b) => b.updatedAt - a.updatedAt), deleted });
+  return JSON.stringify(next) === JSON.stringify(mine) ? mine : next;
 }

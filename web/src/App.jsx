@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { citationLabel, citationsText, describeSources } from "./sources.js";
 import { applyToLast, endReply, retryHistory } from "./reply.js";
-import { activeConversation, adoptSaved, deleteConversation, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
+import { activeConversation, deleteConversation, mergeLibraries, newConversationId, selectConversation, setMessages as storeMessages, startConversation } from "./conversations.js";
 import { LIST_KEY, browserStorage, loadConversations, saveConversations } from "./storage.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
@@ -79,7 +79,9 @@ export default function App() {
   useEffect(() => {
     if (status === "loading") return;
     const onStorage = (e) => {
-      if (e.key === LIST_KEY) setLibrary((lib) => adoptSaved(lib, loadConversations(browserStorage(), { newId: newConversationId, now: Date.now() })));
+      if (e.key !== LIST_KEY) return;
+      const options = { newId: newConversationId, now: Date.now() };
+      setLibrary((lib) => mergeLibraries(lib, loadConversations(browserStorage(), options), { ...options, keepActive: true }));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
