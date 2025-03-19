@@ -1,6 +1,6 @@
 const DIMENSIONS = 1024;
 const STOPWORDS = new Set(
-  "a an the and or of in on at to for is are was be do does did how what which when where who we i my me it its this that with from goes much many".split(" ")
+  "a an the and or of in on at to for is are was be do does did how what which when where who we i my me it its this that with from goes much many should could would will can".split(" ")
 );
 
 function hash(word) {

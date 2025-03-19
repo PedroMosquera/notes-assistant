@@ -12,7 +12,7 @@ const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url)
 
 test("finds the right sample note for each question", async () => {
   const knowledge = await loadKnowledge(sampleNotes, new WordEmbeddings());
-  assert.equal(knowledge.noteCount, 5);
+  assert.equal(knowledge.noteCount, 8);
   assert.ok(knowledge.chunkCount >= 5);
   const cases = [
     ["When do we fly to Lisbon and which tram should we take?", "lisbon-trip.md"],

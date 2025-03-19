@@ -22,5 +22,21 @@
   { "question": "Which architecture book matters for the flat?", "expect": [{ "source": "reading.md" }] },
   { "question": "How do I keep slugs away?", "expect": [{ "source": "projects/garden.md" }] },
   { "question": "What should I pack for the plugs over there?", "expect": [{ "source": "lisbon-trip.md" }] },
-  { "question": "Where is the admin password?", "expect": [{ "source": "home-network.md" }] }
+  { "question": "Where is the admin password?", "expect": [{ "source": "home-network.md" }] },
+  { "question": "What pressure do the bike tyres need?", "expect": [{ "source": "bike.md" }] },
+  { "question": "How often should the chain be oiled?", "expect": [{ "source": "bike.md", "heading": "Bike > Chain" }] },
+  { "question": "When does the chain need replacing?", "expect": [{ "source": "bike.md", "heading": "Bike > Chain" }] },
+  { "question": "What do I do when the brake lever pulls close to the bar?", "expect": [{ "source": "bike.md", "heading": "Bike > Brakes" }] },
+  { "question": "Why do the brakes squeal?", "expect": [{ "source": "bike.md", "heading": "Bike > Brakes" }] },
+  { "question": "How much flour goes in the pancakes?", "expect": [{ "source": "pancakes.md" }] },
+  { "question": "How long should the batter rest?", "expect": [{ "source": "pancakes.md" }] },
+  { "question": "What can I do with sourdough discard?", "expect": [{ "source": "pancakes.md" }] },
+  { "question": "What is the kitchen budget?", "expect": [{ "source": "projects/kitchen.md" }] },
+  { "question": "When can the fitter start on the kitchen?", "expect": [{ "source": "projects/kitchen.md", "heading": "Kitchen > Fitting" }] },
+  { "question": "Which day is the water turned off?", "expect": [{ "source": "projects/kitchen.md", "heading": "Kitchen > Fitting" }] },
+  { "question": "What colour temperature for the kitchen lights?", "expect": [{ "source": "projects/kitchen.md" }] },
+  { "question": "Where do the old units go?", "expect": [{ "source": "projects/kitchen.md", "heading": "Kitchen > Fitting" }] },
+  { "question": "How much did the two fitters quote?", "expect": [{ "source": "projects/kitchen.md" }] },
+  { "question": "Where is the bike kept?", "expect": [{ "source": "bike.md" }] },
+  { "question": "What goes on the beds in March?", "expect": [{ "source": "projects/garden.md" }] }
 ]
