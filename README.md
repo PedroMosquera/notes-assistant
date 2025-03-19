@@ -40,6 +40,14 @@ npm test
 
 Tests use a stubbed model or a local fake of the OpenAI endpoint and make no OpenAI calls.
 
+## Evaluate retrieval
+
+```
+npm run eval
+```
+
+This asks the 40 questions in `server/eval/questions.json` against `sample-notes` and prints the share of questions whose expected note (or section) came first, in the top three and in the top six, the mean reciprocal rank, and the questions that did not come first. It needs no key and makes no calls, because it embeds with the same hashed word counts the tests use. So it measures that stand-in together with the chunking, reranking and duplicate rules, not how well `text-embedding-3-small` does on your notes. A test fails when the scores drop below a floor set a little under today's numbers.
+
 ## API
 
 When notes match, the model may call a `read_note` tool to read one whole note, when the excerpts it was given are cut off. A note it read in full can be cited too. It may ask for several notes in one reply and read again after seeing the first, up to three rounds, three calls per reply and five per chat, and a note is sent once per chat. A call over those limits is answered as not run, and once five have run the tool is no longer offered. Only paths of notes that were loaded work, and a note is cut at 6000 characters.
