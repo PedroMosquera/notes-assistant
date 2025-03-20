@@ -26,8 +26,9 @@ const reindexLimit = () => createLimiter({ limit: 5, windowMs: 60_000 });
 const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
 
 // notes is { state, knowledge } and may change while the server runs. A
-// knowledge that is already loaded can be passed on its own.
-export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit() }) {
+// knowledge that is already loaded can be passed on its own. webDir is the
+// built web app to serve next to the API, or none.
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit(), webDir }) {
   const app = express();
   app.disable("x-powered-by");
   // The id ties a failed reply, whose text shows it, to the server's lines about it.
@@ -171,6 +172,8 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
       res.end();
     }
   });
+
+  if (webDir) app.use(express.static(webDir));
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
