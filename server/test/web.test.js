@@ -46,3 +46,35 @@ test("without a web app the server answers no page", async () => {
     await res.text();
   });
 });
+
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+// The page talks to its own origin only, and has no inline script or style,
+// so injected markup cannot run.
+test("the page has a strict content security policy and is checked again on each load", async () => {
+  const webDir = await builtWeb();
+  await withApp({ webDir }, async (get) => {
+    const page = await get("/");
+    await page.text();
+    assert.equal(page.headers.get("content-security-policy"), PAGE_POLICY);
+    assert.equal(page.headers.get("cache-control"), "no-cache");
+    assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+    const notes = await get("/api/notes");
+    await notes.text();
+    assert.equal(notes.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
+    assert.equal(notes.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("hashed assets may be kept by the browser for good, since a change gets a new name", async () => {
+  const webDir = await builtWeb();
+  await writeFile(path.join(webDir, "robots.txt"), "User-agent: *");
+  await withApp({ webDir }, async (get) => {
+    const script = await get("/assets/index-abc123.js");
+    await script.text();
+    assert.equal(script.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    const other = await get("/robots.txt");
+    await other.text();
+    assert.equal(other.headers.get("cache-control"), "no-cache");
+  });
+});

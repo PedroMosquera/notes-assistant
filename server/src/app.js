@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import express from "express";
 import { verifyCitations } from "./citations.js";
 import { describeFailure } from "./failure.js";
@@ -24,6 +25,20 @@ function searchQuery(messages) {
 // Reading the notes again can be billed embeddings, once per changed chunk.
 const reindexLimit = () => createLimiter({ limit: 5, windowMs: 60_000 });
 const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
+
+// The built page loads only its own script and style files and talks only to
+// this server, with nothing inline, so injected markup cannot run in it.
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+// Vite names each built asset after its content, so it can be kept for good.
+// The page and anything else is checked again on each load.
+function webHeaders(webDir) {
+  const assets = path.join(webDir, "assets") + path.sep;
+  return (res, file) => {
+    res.set("Cache-Control", file.startsWith(assets) ? "public, max-age=31536000, immutable" : "no-cache");
+    if (file.endsWith(".html")) res.set("Content-Security-Policy", PAGE_POLICY);
+  };
+}
 
 // notes is { state, knowledge } and may change while the server runs. A
 // knowledge that is already loaded can be passed on its own. webDir is the
@@ -173,7 +188,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     }
   });
 
-  if (webDir) app.use(express.static(webDir));
+  if (webDir) app.use(express.static(webDir, { cacheControl: false, setHeaders: webHeaders(webDir) }));
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
