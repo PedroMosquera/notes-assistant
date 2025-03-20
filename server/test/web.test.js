@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import http from "node:http";
 import path from "node:path";
 import { createApp } from "../src/app.js";
 
@@ -95,4 +96,34 @@ test("API paths are never answered from the web folder, and an unknown one is a 
     const res = await get("/api/nope", { method: "POST" });
     assert.deepEqual([res.status, (await res.json()).code], [404, "not_found"]);
   });
+});
+
+// fetch would clean up ".." before sending, so these go out as written.
+const rawGet = (port, p) =>
+  new Promise((resolve, reject) => {
+    http.get({ port, path: p, headers: { Host: "localhost" } }, (res) => {
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => resolve({ status: res.statusCode, body }));
+    }).on("error", reject);
+  });
+
+test("no path reaches a file outside the web folder or a hidden file in it", async () => {
+  const webDir = await builtWeb();
+  await writeFile(path.join(path.dirname(webDir), `${path.basename(webDir)}-secret.txt`), "SECRET-OUTSIDE");
+  await writeFile(path.join(webDir, ".env"), "OPENAI_API_KEY=SECRET-INSIDE");
+  await writeFile(path.join(webDir, "assets", ".hidden"), "SECRET-INSIDE");
+  const server = createApp({ stream: async () => ({}), webDir }).listen(0);
+  const { port } = server.address();
+  const outside = `${path.basename(webDir)}-secret.txt`;
+  try {
+    for (const p of [`/../${outside}`, `/%2e%2e/${outside}`, `/assets/..%2f..%2f${outside}`, `/..%5c${outside}`, `/%2e%2e%2f${outside}`, "/.env", "/%2eenv", "/assets/.hidden", "/assets/../.env"]) {
+      const res = await rawGet(port, p);
+      assert.ok(!res.body.includes("SECRET"), `${p} answered ${res.status} with the file`);
+      assert.notEqual(res.status, 200, p);
+    }
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });
