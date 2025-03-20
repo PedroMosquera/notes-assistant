@@ -188,6 +188,7 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     }
   });
 
+  app.use("/api", (_req, res) => res.status(404).json({ error: "There is no such API path.", code: "not_found" }));
   if (webDir) app.use(express.static(webDir, { cacheControl: false, setHeaders: webHeaders(webDir) }));
 
   app.use((err, req, res, next) => {

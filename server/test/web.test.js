@@ -78,3 +78,21 @@ test("hashed assets may be kept by the browser for good, since a change gets a n
     assert.equal(other.headers.get("cache-control"), "no-cache");
   });
 });
+
+test("API paths are never answered from the web folder, and an unknown one is a JSON 404", async () => {
+  const webDir = await builtWeb();
+  await mkdir(path.join(webDir, "api"));
+  await writeFile(path.join(webDir, "api", "notes"), "a file, not the API");
+  await writeFile(path.join(webDir, "api", "other.txt"), "a file, not the API");
+  await withApp({ webDir }, async (get) => {
+    assert.deepEqual(await (await get("/api/notes")).json(), { noteCount: 0, state: "off", refreshing: false });
+    for (const p of ["/api/other.txt", "/api/nope", "/api"]) {
+      const res = await get(p);
+      assert.deepEqual([res.status, (await res.json()).code], [404, "not_found"], p);
+    }
+  });
+  await withApp({}, async (get) => {
+    const res = await get("/api/nope", { method: "POST" });
+    assert.deepEqual([res.status, (await res.json()).code], [404, "not_found"]);
+  });
+});
