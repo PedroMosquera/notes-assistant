@@ -46,7 +46,7 @@ The web app then runs on http://localhost:5173 and proxies `/api` to the server 
 npm test
 ```
 
-Tests use a stubbed model or a local fake of the OpenAI endpoint and make no OpenAI calls.
+Tests use a stubbed model or a local fake of the OpenAI endpoint and make no OpenAI calls. `npm run check` runs the tests and then builds the web app, and stops at the first failure.
 
 ## Evaluate retrieval
 
