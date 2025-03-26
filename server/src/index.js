@@ -14,11 +14,14 @@ const { indexInBackground, readyNotes } = await import("./knowledge-state.js");
 const { createHttpServer, listenLocal } = await import("./http-server.js");
 const { shutdownOnSignal } = await import("./shutdown.js");
 const { cachedEmbeddings } = await import("./embedding-cache.js");
-const { configProblems, listenFailure, setupLines } = await import("./startup.js");
+const { configProblems, listenFailure, setupLines, webAppProblem } = await import("./startup.js");
 
 const SEARCH_TIMEOUT_MS = 15_000;
+// With --web the server also serves the built web app, so one process and
+// one port are all it takes.
+const webDir = process.argv.includes("--web") ? path.join(root, "web", "dist") : undefined;
 
-const problems = configProblems(process.env);
+const problems = [...configProblems(process.env), ...(webDir ? [await webAppProblem(webDir)].filter(Boolean) : [])];
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem);
   process.exit(1);
@@ -51,13 +54,13 @@ const notes = reload
   : readyNotes(null);
 
 const port = Number(process.env.PORT?.trim() || 3001);
-const app = createApp({ stream: streamModel, notes, reload, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS });
+const app = createApp({ stream: streamModel, notes, reload, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS, webDir });
 const server = await listenLocal(createHttpServer(app), port).catch((err) => {
   const reason = listenFailure(err, port);
   if (!reason) throw err;
   console.error(reason);
   process.exit(1);
 });
-console.log(`server listening on http://127.0.0.1:${port}`);
+console.log(webDir ? `open http://localhost:${port} in a browser` : `server listening on http://127.0.0.1:${port}`);
 // Embeddings paid for while indexing would otherwise be lost on Ctrl+C.
 shutdownOnSignal(server, { beforeExit: () => embeddings?.flush() });

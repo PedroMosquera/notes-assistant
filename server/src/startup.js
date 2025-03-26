@@ -1,3 +1,6 @@
+import { access } from "node:fs/promises";
+import path from "node:path";
+
 // What the server says about its setup when it starts. The key itself is
 // never printed, only whether it is there.
 export function setupLines(env) {
@@ -26,4 +29,14 @@ export function configProblems(env) {
   }
   if (env.NOTES_DIR && !env.NOTES_DIR.trim()) problems.push("NOTES_DIR is set but empty. Give it a folder or remove it.");
   return problems;
+}
+
+// A sentence when the built web app is missing from webDir, or null.
+export async function webAppProblem(webDir) {
+  try {
+    await access(path.join(webDir, "index.html"));
+    return null;
+  } catch {
+    return "The web app is not built. Run npm run build, or start with npm start, which builds it.";
+  }
 }

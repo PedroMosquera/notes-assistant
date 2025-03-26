@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { configProblems, listenFailure, setupLines } from "../src/startup.js";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { configProblems, listenFailure, setupLines, webAppProblem } from "../src/startup.js";
 
 test("says at startup when the key is missing, before the first chat fails on it", () => {
   assert.match(setupLines({ NOTES_DIR: "notes" }).join("\n"), /OPENAI_API_KEY is not set/);
@@ -41,4 +44,11 @@ test("names a NOTES_DIR that holds only spaces", () => {
 
 test("reports every problem at once", () => {
   assert.equal(configProblems({ PORT: "abc", NOTES_DIR: " " }).length, 2);
+});
+
+test("serving the web app needs it built first, and says how", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "dist-"));
+  assert.match(await webAppProblem(dir), /The web app is not built\. Run npm run build, or start with npm start, which builds it\./);
+  await writeFile(path.join(dir, "index.html"), "<!doctype html>");
+  assert.equal(await webAppProblem(dir), null);
 });
