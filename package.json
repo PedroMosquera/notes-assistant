@@ -6,6 +6,7 @@
     "server"
   ],
   "scripts": {
+    "start": "npm run build && node server/src/index.js --web",
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web",
