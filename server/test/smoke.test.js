@@ -20,3 +20,20 @@ test("the cost is worked out from the tokens at the gpt-4o-mini prices", () => {
   assert.equal(costInDollars({ input: 0, output: 1_000_000 }), 0.6);
   assert.ok(Math.abs(costInDollars({ input: 200, output: 512 }) - 0.0003372) < 1e-12);
 });
+
+// The paid script is run by hand only. A test that imported or started it
+// would spend money on every run. Any quoted string naming it counts, so the
+// names are built here from parts.
+test("no test, and no server or web module, names the paid smoke script in code", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const names = [["smoke", "paid"].join("-"), ["smoke", "paid"].join(":")];
+  const quoted = new RegExp(`["'\`][^"'\`\n]*(${names.join("|")})`);
+  const offenders = [];
+  for (const dir of ["server/test", "server/test/helpers", "server/src", "web/test", "web/src"]) {
+    const base = new URL(`../../${dir}/`, import.meta.url);
+    for (const file of await readdir(base)) {
+      if (/\.(js|jsx|mjs)$/.test(file) && quoted.test(await readFile(new URL(file, base), "utf8"))) offenders.push(`${dir}/${file}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

@@ -14,6 +14,9 @@ import { READ_NOTE, readNoteCall } from "./tools.js";
 // rounds included.
 const REQUEST_TIMEOUT_MS = 60_000;
 
+export const CHAT_MODEL = "gpt-4o-mini-2024-07-18";
+export const MAX_REPLY_TOKENS = 512;
+
 // Each call sends a note of up to 6000 characters back to the model and each
 // round is another billed request. A call over a cap still gets an answer,
 // because the API refuses a follow-up with a tool call left unanswered.
@@ -76,9 +79,9 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
 async function runConversation(messages, onToken, { notes, readNote, onRead, onUsage, requestId, configuration, signal }) {
   const tag = requestId ? [`id=${requestId}`] : [];
   const chat = new ChatOpenAI({
-    modelName: "gpt-4o-mini-2024-07-18",
+    modelName: CHAT_MODEL,
     temperature: 0.2,
-    maxTokens: 512,
+    maxTokens: MAX_REPLY_TOKENS,
     maxRetries: 0,
     configuration,
     // A refusal of the JSON answer comes in the delta's refusal field, which

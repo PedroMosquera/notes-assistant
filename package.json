@@ -12,6 +12,7 @@
     "build": "npm run build -w web",
     "test": "npm test -w server -w web",
     "eval": "npm run eval -w server",
-    "check": "npm test && npm run build"
+    "check": "npm test && npm run build",
+    "smoke:paid": "node server/scripts/smoke-paid.js"
   }
 }
