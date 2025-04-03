@@ -48,6 +48,14 @@ npm test
 
 Tests use a stubbed model or a local fake of the OpenAI endpoint and make no OpenAI calls. `npm run check` runs the tests and then builds the web app, and stops at the first failure.
 
+To check a real key and model once by hand:
+
+```
+npm run smoke:paid -- --yes
+```
+
+It sends one short question to the model through the server's own code, so it is billed. It prints the model and an upper bound on the cost (well under a cent) before the request, then the reply and the tokens billed. Without `--yes`, or without `OPENAI_API_KEY`, it stops before sending anything. The tests never run it.
+
 ## Evaluate retrieval
 
 ```
