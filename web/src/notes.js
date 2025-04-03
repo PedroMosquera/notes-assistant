@@ -46,3 +46,7 @@ export function describeReindex({ added, changed, removed }) {
   const [[first, word], ...rest] = parts;
   return `${count(first)} ${word}${rest.map(([n, w]) => `, ${n} ${w}`).join("")}.`;
 }
+
+// setup is the answer of GET /api/setup, or null while it is unknown.
+export const keyNotice = (setup) =>
+  setup?.key === false ? "The server has no OpenAI key, so replies will fail. Put OPENAI_API_KEY in the .env file in the repository root and restart the server." : null;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canReindex, describeNotes, describeReindex, emptyThreadText, nextPollDelay } from "../src/notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -75,4 +75,10 @@ test("sums up what reading the notes again found", () => {
   assert.equal(describeReindex({ ...none, added: ["a.md"] }), "1 note added.");
   assert.equal(describeReindex({ added: ["a.md", "b.md"], changed: ["c.md"], removed: ["d.md"] }), "2 notes added, 1 changed, 1 removed.");
   assert.equal(describeReindex({ ...none, changed: ["a.md", "b.md"], removed: ["c.md", "d.md", "e.md"] }), "2 notes changed, 3 removed.");
+});
+
+test("on a server without an OpenAI key the page says so before the first reply fails", () => {
+  assert.equal(keyNotice({ key: false }), "The server has no OpenAI key, so replies will fail. Put OPENAI_API_KEY in the .env file in the repository root and restart the server.");
+  assert.equal(keyNotice({ key: true }), null);
+  assert.equal(keyNotice(null), null, "nothing is said while the answer is unknown");
 });
