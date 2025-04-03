@@ -42,8 +42,9 @@ function webHeaders(webDir) {
 
 // notes is { state, knowledge } and may change while the server runs. A
 // knowledge that is already loaded can be passed on its own. webDir is the
-// built web app to serve next to the API, or none.
-export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit(), webDir }) {
+// built web app to serve next to the API, or none. keySet is whether the
+// server has an OpenAI key; the key itself never comes here.
+export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit(), webDir, keySet = false }) {
   const app = express();
   app.disable("x-powered-by");
   // The id ties a failed reply, whose text shows it, to the server's lines about it.
@@ -77,6 +78,8 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
   // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
   // escaping and field names, so the body limit is well above the message limit.
   app.use(express.json({ limit: "64kb" }));
+
+  app.get("/api/setup", (_req, res) => res.json({ key: keySet }));
 
   app.get("/api/notes", (_req, res) => {
     res.json({ noteCount: holder.knowledge?.noteCount ?? 0, state: holder.state, refreshing: holder.refreshing === true });

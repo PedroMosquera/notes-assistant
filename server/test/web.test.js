@@ -127,3 +127,19 @@ test("no path reaches a file outside the web folder or a hidden file in it", asy
     server.close();
   }
 });
+
+// The page shows a first-run hint from this. It is only ever a yes or no:
+// the server is never asked for the key itself.
+test("GET /api/setup says whether the server has an OpenAI key, and nothing more", async () => {
+  await withApp({ keySet: false }, async (get) => {
+    assert.deepEqual(await (await get("/api/setup")).json(), { key: false });
+  });
+  await withApp({ keySet: true }, async (get) => {
+    const res = await get("/api/setup");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await res.json(), { key: true });
+  });
+  await withApp({}, async (get) => {
+    assert.deepEqual(await (await get("/api/setup")).json(), { key: false });
+  });
+});

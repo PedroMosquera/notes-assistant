@@ -54,7 +54,7 @@ const notes = reload
   : readyNotes(null);
 
 const port = Number(process.env.PORT?.trim() || 3001);
-const app = createApp({ stream: streamModel, notes, reload, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS, webDir });
+const app = createApp({ stream: streamModel, notes, reload, log: console.log, searchTimeoutMs: SEARCH_TIMEOUT_MS, webDir, keySet: Boolean(process.env.OPENAI_API_KEY?.trim()) });
 const server = await listenLocal(createHttpServer(app), port).catch((err) => {
   const reason = listenFailure(err, port);
   if (!reason) throw err;
