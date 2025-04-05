@@ -70,13 +70,16 @@ test("the page has a strict content security policy and is checked again on each
 test("hashed assets may be kept by the browser for good, since a change gets a new name", async () => {
   const webDir = await builtWeb();
   await writeFile(path.join(webDir, "robots.txt"), "User-agent: *");
+  await writeFile(path.join(webDir, "assets-list.txt"), "not hashed");
   await withApp({ webDir }, async (get) => {
     const script = await get("/assets/index-abc123.js");
     await script.text();
     assert.equal(script.headers.get("cache-control"), "public, max-age=31536000, immutable");
-    const other = await get("/robots.txt");
-    await other.text();
-    assert.equal(other.headers.get("cache-control"), "no-cache");
+    for (const p of ["/robots.txt", "/assets-list.txt"]) {
+      const other = await get(p);
+      await other.text();
+      assert.equal(other.headers.get("cache-control"), "no-cache", p);
+    }
   });
 });
 
