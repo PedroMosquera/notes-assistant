@@ -128,3 +128,28 @@ test("a tab that saves before it hears of a change takes the change in", () => {
   assert.equal(count(b.stored(), x), 4);
   assert.equal(count(b.stored(), "y"), 2);
 });
+
+test("a conversation the storage had no room for leaves the tab too, and is remembered as deleted", () => {
+  const data = new Map();
+  const storage = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => {
+      if (String(v).length > 700) throw new DOMException("full", "QuotaExceededError");
+      data.set(k, String(v));
+    },
+    removeItem: (k) => data.delete(k),
+  };
+  const lib = {
+    activeId: "new",
+    items: [
+      { id: "new", title: "n", messages: [user("n".repeat(200))], updatedAt: 3 },
+      { id: "old", title: "o", messages: [user("o".repeat(200))], updatedAt: 1 },
+      { id: "mid", title: "m", messages: [user("m".repeat(200))], updatedAt: 2 },
+    ],
+    deleted: [],
+  };
+  const { lib: next, failed } = persist(lib, storage, { busy: false, newId: () => "x", now: 9 });
+  assert.equal(failed, false);
+  assert.deepEqual(next.items.map((c) => c.id), ["new", "mid"]);
+  assert.deepEqual(next.deleted, [{ id: "old", at: 9 }]);
+});

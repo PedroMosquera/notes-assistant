@@ -281,6 +281,7 @@ test("when storage is full, the oldest conversations that are not active are dro
   const state = { activeId: "c", items: [conv("a", "x".repeat(150), 40), conv("b", "y".repeat(150), 10), conv("c", "z".repeat(150), 20), conv("d", "w".repeat(150), 30)] };
   const result = saveConversations(storage, state);
   assert.deepEqual(result.dropped, ["b", "d"]);
+  assert.deepEqual(result.saved.items.map((c) => c.id), ["a", "c"]);
   const loaded = loadConversations(storage, { newId, now: 9 });
   assert.deepEqual(loaded.items.map((c) => c.id), ["a", "c"]);
   assert.equal(loaded.activeId, "c");
@@ -390,4 +391,12 @@ test("a deletion another tab saved holds when this tab saves its copy from befor
   const stored = loadConversations(storage, { newId, now: 9 });
   assert.deepEqual(stored.items.map((c) => c.id), ["a"]);
   assert.deepEqual(stored.deleted, [{ id: "x", at: 5 }]);
+});
+
+test("at most 100 deletions are read back, the newest", () => {
+  const deleted = Array.from({ length: 150 }, (_, i) => ({ id: `d${i}`, at: 150 - i }));
+  const raw = JSON.stringify({ version: 2, activeId: "a", items: [item("a", [user("q")])], deleted });
+  const loaded = loadConversations(listStorage({ [LIST_KEY]: raw }), { newId, now: 9 }).deleted;
+  assert.equal(loaded.length, 100);
+  assert.deepEqual(loaded[99], { id: "d99", at: 51 });
 });

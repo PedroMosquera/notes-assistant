@@ -256,3 +256,12 @@ test("a blank conversation from the other tab is not taken, a tie keeps mine, an
   const older = { activeId: "a", items: [conv("a", "mine", 2)] };
   assert.equal(merge(older, { activeId: "a", items: [] }).items[0], older.items[0]);
 });
+
+test("a conversation deleted again after it came back is remembered once, at the later time", () => {
+  let state = setMessages(emptyState("a", 1), [user("q")], 2);
+  state = setMessages(startConversation(state, "b", 3), [user("r")], 4);
+  state = deleteConversation(state, "a", "x", 5);
+  state = { ...state, items: [...state.items, { id: "a", title: "q", messages: [user("q again")], updatedAt: 6 }] };
+  state = deleteConversation(state, "a", "x", 7);
+  assert.deepEqual(state.deleted, [{ id: "a", at: 7 }]);
+});
