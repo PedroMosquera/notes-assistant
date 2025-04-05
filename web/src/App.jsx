@@ -7,7 +7,7 @@ import { afterStorageEvent, persist } from "./sync.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
-import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay } from "./notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, unreachableNotice } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyAction, keyboardHint, liveStatus, placeholderText, replyNote, saveNotice } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
@@ -204,7 +204,7 @@ export default function App() {
         <div>
           <h1>Notes chat</h1>
           <p className="status" role="status">
-            {reindex.busy ? "Reading the notes folder again." : [describeNotes(notesInfo), reindex.text].filter(Boolean).join(" ")}
+            {reindex.busy ? "Reading the notes folder again." : (unreachableNotice(notesPoll.failures) ?? [describeNotes(notesInfo), reindex.text].filter(Boolean).join(" "))}
           </p>
           {keyNotice(setup) && <p className="status">{keyNotice(setup)}</p>}
           {canReindex(notesInfo) && !reindex.busy && (

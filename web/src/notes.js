@@ -50,3 +50,7 @@ export function describeReindex({ added, changed, removed }) {
 // setup is the answer of GET /api/setup, or null while it is unknown.
 export const keyNotice = (setup) =>
   setup?.key === false ? "The server has no OpenAI key, so replies will fail. Put OPENAI_API_KEY in the .env file in the repository root and restart the server." : null;
+
+// failures counts the GET /api/notes requests that failed in a row.
+export const unreachableNotice = (failures) =>
+  failures >= 2 ? "The server does not answer. Start it with npm start, or npm run dev:server next to npm run dev:web. This page finds it once it runs." : null;

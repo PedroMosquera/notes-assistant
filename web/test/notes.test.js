@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay } from "../src/notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, unreachableNotice } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -81,4 +81,12 @@ test("on a server without an OpenAI key the page says so before the first reply 
   assert.equal(keyNotice({ key: false }), "The server has no OpenAI key, so replies will fail. Put OPENAI_API_KEY in the .env file in the repository root and restart the server.");
   assert.equal(keyNotice({ key: true }), null);
   assert.equal(keyNotice(null), null, "nothing is said while the answer is unknown");
+});
+
+// The first failed poll can be the server still starting.
+test("after two failed polls in a row the page says the server does not answer and how to start it", () => {
+  assert.equal(unreachableNotice(0), null);
+  assert.equal(unreachableNotice(1), null);
+  assert.equal(unreachableNotice(2), "The server does not answer. Start it with npm start, or npm run dev:server next to npm run dev:web. This page finds it once it runs.");
+  assert.equal(unreachableNotice(7), unreachableNotice(2));
 });
