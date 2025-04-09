@@ -4,7 +4,7 @@ A small chat app. You talk to an OpenAI model (`gpt-4o-mini-2024-07-18`) and the
 
 This repository is a reconstruction. The commit dates follow a planned schedule using the tools and APIs available at each point in time. They are not the dates the work was done.
 
-## Setup
+## Quick start
 
 Requires Node 18.
 
@@ -12,6 +12,16 @@ Requires Node 18.
 npm install
 cp .env.example .env
 ```
+
+Put your OpenAI key in `.env` as `OPENAI_API_KEY`, and `NOTES_DIR=sample-notes` to try it on the sample notes. Then:
+
+```
+npm start
+```
+
+and open http://localhost:3001. The page says so when the key is missing or the server is not running.
+
+## Setup
 
 Settings go in `.env` in the repository root.
 
