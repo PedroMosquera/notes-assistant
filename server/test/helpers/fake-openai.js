@@ -89,3 +89,15 @@ export const sseToolCalls = (res, calls, { text = [], usage } = {}) => {
 };
 
 export const sseToolCall = (res, name, pieces) => sseToolCalls(res, [{ name, pieces, id: "call_1" }]);
+
+// The body of an embeddings answer. The openai SDK asks for base64 unless told
+// otherwise and decodes it as little endian float32, so the fake answers in
+// the format that was asked for.
+export function embeddingsBody(body, vector) {
+  const data = [body.input].flat().map((_, index) => {
+    const values = vector(index);
+    const embedding = body.encoding_format === "base64" ? Buffer.from(new Float32Array(values).buffer).toString("base64") : values;
+    return { object: "embedding", index, embedding };
+  });
+  return JSON.stringify({ object: "list", data, model: body.model, usage: { prompt_tokens: 1, total_tokens: 1 } });
+}

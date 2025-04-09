@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EMBEDDING_MODEL, openAIEmbeddings } from "../src/embeddings.js";
-import { withFakeOpenAI } from "./helpers/fake-openai.js";
+import { embeddingsBody, withFakeOpenAI } from "./helpers/fake-openai.js";
 
 process.env.OPENAI_API_KEY = "test-key";
 
@@ -39,8 +39,7 @@ test("embeds notes and questions with text-embedding-3-small", async () => {
     (body, res) => {
       models.push(body.model);
       res.writeHead(200, { "Content-Type": "application/json" });
-      const data = [body.input].flat().map((_, index) => ({ object: "embedding", index, embedding: [0.6, 0.8] }));
-      res.end(JSON.stringify({ object: "list", data, model: body.model, usage: { prompt_tokens: 1, total_tokens: 1 } }));
+      res.end(embeddingsBody(body, () => [0.5, 0.75]));
     },
     async (configuration) => {
       const embeddings = openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: 1000, configuration });
@@ -61,8 +60,7 @@ test("notes are embedded again after a failed request, since indexing can wait",
         return res.end(JSON.stringify({ error: { message: "down" } }));
       }
       res.writeHead(200, { "Content-Type": "application/json" });
-      const data = body.input.map((_, index) => ({ object: "embedding", index, embedding: [1, 0] }));
-      res.end(JSON.stringify({ object: "list", data, model: body.model, usage: { prompt_tokens: 1, total_tokens: 1 } }));
+      res.end(embeddingsBody(body, () => [1, 0]));
     },
     async (configuration) => {
       const embeddings = openAIEmbeddings({ model: EMBEDDING_MODEL, searchTimeoutMs: 1000, configuration });
