@@ -26,7 +26,11 @@ export function firstHit(chunks, expected) {
 // in order, so a run is the same every time with the same embeddings.
 export async function evaluate(search, questions, k) {
   const results = [];
-  for (const { question, expect } of questions) results.push({ question, rank: firstHit(await search(question, k), expect) });
+  for (const { question, expect } of questions) {
+    const chunks = await search(question, k);
+    const top = chunks[0];
+    results.push({ question, rank: firstHit(chunks, expect), first: top ? (top.heading ? `${top.source}: ${top.heading}` : top.source) : null });
+  }
   const ranks = results.map((r) => r.rank);
   const hitAt = Object.fromEntries([...new Set([1, 3, k])].map((n) => [n, hitRate(ranks, n)]));
   return { results, hitAt, mrr: meanReciprocalRank(ranks) };
@@ -40,6 +44,6 @@ export function formatReport({ results, hitAt, mrr }) {
     `${results.length} questions`,
     ...Object.entries(hitAt).map(([n, rate]) => `hit@${n}`.padEnd(7) + score(rate)),
     `MRR    ${score(mrr)}`,
-    ...(notFirst.length > 0 ? ["Not first:", ...notFirst.map((r) => `  ${String(r.rank ?? "miss").padEnd(6)}${r.question}`)] : []),
+    ...(notFirst.length > 0 ? ["Not first:", ...notFirst.map((r) => `  ${String(r.rank ?? "miss").padEnd(6)}${r.question}  (${r.first ? `first: ${r.first}` : "nothing found"})`)] : []),
   ].join("\n");
 }

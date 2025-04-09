@@ -58,33 +58,35 @@ test("evaluate asks every question at k and scores the ranks", async () => {
   const result = await evaluate(search, questions, 6);
   assert.deepEqual(asked, [["trip?", 6], ["bread?", 6], ["garden?", 6]]);
   assert.deepEqual(result.results, [
-    { question: "trip?", rank: 1 },
-    { question: "bread?", rank: 2 },
-    { question: "garden?", rank: null },
+    { question: "trip?", rank: 1, first: "lisbon-trip.md: Lisbon trip" },
+    { question: "bread?", rank: 2, first: "sourdough.md: Sourdough > Starter" },
+    { question: "garden?", rank: null, first: "lisbon-trip.md: Lisbon trip" },
   ]);
   assert.deepEqual(result.hitAt, { 1: 1 / 3, 3: 2 / 3, 6: 2 / 3 });
   assert.equal(result.mrr, (1 + 1 / 2) / 3);
 });
 
-test("the report gives the scores and lists each question that missed the top place", () => {
+test("the report gives the scores and lists each question that missed the top place with what came first", () => {
   const report = formatReport({
     results: [
-      { question: "trip?", rank: 1 },
-      { question: "bread?", rank: 2 },
-      { question: "garden?", rank: null },
+      { question: "trip?", rank: 1, first: "lisbon-trip.md: Lisbon trip" },
+      { question: "bread?", rank: 2, first: "sourdough.md: Sourdough > Starter" },
+      { question: "garden?", rank: null, first: "lisbon-trip.md: Lisbon trip" },
+      { question: "nothing?", rank: null, first: null },
     ],
     hitAt: { 1: 1 / 3, 3: 2 / 3, 6: 2 / 3 },
     mrr: 0.5,
   });
   assert.deepEqual(report.split("\n"), [
-    "3 questions",
+    "4 questions",
     "hit@1  0.33",
     "hit@3  0.67",
     "hit@6  0.67",
     "MRR    0.50",
     "Not first:",
-    "  2     bread?",
-    "  miss  garden?",
+    "  2     bread?  (first: sourdough.md: Sourdough > Starter)",
+    "  miss  garden?  (first: lisbon-trip.md: Lisbon trip)",
+    "  miss  nothing?  (nothing found)",
   ]);
 });
 
