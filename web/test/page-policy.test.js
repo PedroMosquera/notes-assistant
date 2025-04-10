@@ -12,3 +12,12 @@ test("index.html has no inline script, style or event handler", async () => {
   assert.doesNotMatch(html, /\sstyle=/i);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
 });
+
+// Without an icon every page load asks for /favicon.ico and logs a 404. The
+// icon is a file of the page's own origin, as img-src 'self' requires.
+test("index.html names an icon that ships with the page", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const href = /<link rel="icon"[^>]*href="([^"]+)"/.exec(html)?.[1];
+  assert.equal(href, "/favicon.svg");
+  assert.match(await readFile(new URL("../public/favicon.svg", import.meta.url), "utf8"), /^<svg /);
+});
