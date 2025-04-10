@@ -9,7 +9,7 @@ import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
 import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, unreachableNotice } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
-import { keyAction, keyboardHint, liveStatus, placeholderText, replyNote, saveNotice } from "./hints.js";
+import { keyAction, keyboardHint, liveStatus, placeholderText, replyButtonName, replyNote, saveNotice } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
 import { readChatEvents } from "./stream.js";
 
@@ -261,7 +261,7 @@ export default function App() {
               </option>
             ))}
           </select>
-          <button type="button" className="link" disabled={status === "loading"} onClick={removeConversation}>
+          <button type="button" className="link" aria-label="Delete this conversation" disabled={status === "loading"} onClick={removeConversation}>
             Delete
           </button>
         </div>
@@ -286,13 +286,13 @@ export default function App() {
                     <li key={`${c.source}\0${c.section ?? ""}`}>{citationLabel(c)}</li>
                   ))}
                 </ul>
-                <button type="button" className="link copy" onClick={() => copy(`cited-${i}`, citationsText(m.citations))}>
+                <button type="button" className="link copy" aria-label={replyButtonName(copyLabel(copied, `cited-${i}`, "Copy citations"), messages, i)} onClick={() => copy(`cited-${i}`, citationsText(m.citations))}>
                   {copyLabel(copied, `cited-${i}`, "Copy citations")}
                 </button>
               </div>
             )}
             {m.role === "assistant" && m.content && !(status === "loading" && i === messages.length - 1) && (
-              <button type="button" className="link copy" onClick={() => copy(i, m.content)}>
+              <button type="button" className="link copy" aria-label={replyButtonName(copyLabel(copied, i, "Copy"), messages, i)} onClick={() => copy(i, m.content)}>
                 {copyLabel(copied, i, "Copy")}
               </button>
             )}

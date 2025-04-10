@@ -39,3 +39,9 @@ export function liveStatus({ status, last, copied }) {
 // kept.
 export const saveNotice = ({ failed, hasMessages }) =>
   failed && hasMessages ? "The latest changes could not be saved in this browser, so closing the page loses them." : null;
+
+// label is the button's visible text and i the index of the reply in messages.
+export function replyButtonName(label, messages, i) {
+  const n = messages.slice(0, i + 1).filter((m) => m.role === "assistant").length;
+  return label === "Copy citations" ? `${label} of reply ${n}` : `${label} reply ${n}`;
+}
