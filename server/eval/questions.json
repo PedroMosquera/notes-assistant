@@ -38,5 +38,15 @@
   { "question": "Where do the old units go?", "expect": [{ "source": "projects/kitchen.md", "heading": "Kitchen > Fitting" }] },
   { "question": "How much did the two fitters quote?", "expect": [{ "source": "projects/kitchen.md" }] },
   { "question": "Where is the bike kept?", "expect": [{ "source": "bike.md" }] },
-  { "question": "What goes on the beds in March?", "expect": [{ "source": "projects/garden.md" }] }
+  { "question": "What goes on the beds in March?", "expect": [{ "source": "projects/garden.md" }] },
+  { "question": "How long do I bake the bread covered?", "expect": [{ "source": "sourdough.md" }] },
+  { "question": "How much milk goes in the pancakes?", "expect": [{ "source": "pancakes.md" }] },
+  { "question": "How much water goes in the loaf?", "expect": [{ "source": "sourdough.md" }] },
+  { "question": "Does the guest Wi-Fi reach the printer?", "expect": [{ "source": "home-network.md" }] },
+  { "question": "Where are the spare tubes?", "expect": [{ "source": "bike.md" }] },
+  { "question": "How many working days does the fitter need?", "expect": [{ "source": "projects/kitchen.md", "heading": "Kitchen > Fitting" }] },
+  { "question": "Which plug does Portugal use?", "expect": [{ "source": "lisbon-trip.md" }] },
+  { "question": "When were the brake pads replaced?", "expect": [{ "source": "bike.md", "heading": "Bike > Brakes" }] },
+  { "question": "Can I use the starter discard for breakfast?", "expect": [{ "source": "pancakes.md" }] },
+  { "question": "What does the hob need from the fuse box?", "expect": [{ "source": "projects/kitchen.md", "heading": "Kitchen > Fitting" }] }
 ]
