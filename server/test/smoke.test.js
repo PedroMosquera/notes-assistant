@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costInDollars, smokeRefusal } from "../src/smoke.js";
+import { costInDollars, smokeFailure, smokeRefusal } from "../src/smoke.js";
 
 test("the paid smoke test refuses to run without --yes or without a key", () => {
   assert.match(smokeRefusal({ argv: [], env: { OPENAI_API_KEY: "sk-x" } }), /one real request to OpenAI, which is billed\. Run it with --yes/);
@@ -36,4 +36,12 @@ test("no test, and no server or web module, names the paid smoke script in code"
     }
   }
   assert.deepEqual(offenders, []);
+});
+
+// A rejected key comes back from OpenAI with a message that quotes part of it.
+test("a failed smoke request is reported by code and status, never by the provider's message", () => {
+  const rejected = Object.assign(new Error("Incorrect API key provided: sk-secret-123. You can find your API key at ..."), { status: 401 });
+  assert.equal(smokeFailure(rejected), "The request failed (auth, status 401): The server's OpenAI key was rejected.");
+  const down = Object.assign(new Error("connect ECONNREFUSED"), { cause: { code: "ECONNREFUSED" } });
+  assert.equal(smokeFailure(down), "The request failed (unavailable): The model service could not be reached or is down. Try again.");
 });

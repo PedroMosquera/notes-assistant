@@ -3,7 +3,7 @@
 // no test runs it.
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import { costInDollars, smokeRefusal } from "../src/smoke.js";
+import { costInDollars, smokeFailure, smokeRefusal } from "../src/smoke.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
 const refusal = smokeRefusal({ argv: process.argv.slice(2), env: process.env });
@@ -21,8 +21,13 @@ console.log(`model ${CHAT_MODEL}, about ${input} input tokens and at most ${MAX_
 
 let reply = "";
 const billed = { input: 0, output: 0 };
-await streamModel([{ role: "user", content: question }], (token) => (reply += token), {
-  onUsage: (u) => ((billed.input += u.input), (billed.output += u.output)),
-});
+try {
+  await streamModel([{ role: "user", content: question }], (token) => (reply += token), {
+    onUsage: (u) => ((billed.input += u.input), (billed.output += u.output)),
+  });
+} catch (err) {
+  console.error(smokeFailure(err));
+  process.exit(1);
+}
 console.log(`reply: ${reply.trim()}`);
 console.log(`billed ${billed.input} input and ${billed.output} output tokens: $${costInDollars(billed).toFixed(6)}`);

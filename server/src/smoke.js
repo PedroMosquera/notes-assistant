@@ -1,3 +1,5 @@
+import { describeFailure } from "./failure.js";
+
 // For scripts/smoke-paid.js, the one place that calls the real API. It is not
 // part of the server and nothing in the tests runs it.
 
@@ -13,3 +15,9 @@ export function smokeRefusal({ argv, env }) {
 }
 
 export const costInDollars = ({ input, output }) => (input * DOLLARS_PER_MILLION.input + output * DOLLARS_PER_MILLION.output) / 1_000_000;
+
+// The provider's message can quote the key, so it is never printed.
+export function smokeFailure(err) {
+  const { code, error } = describeFailure(err);
+  return `The request failed (${code}${err?.status ? `, status ${err.status}` : ""}): ${error}`;
+}
