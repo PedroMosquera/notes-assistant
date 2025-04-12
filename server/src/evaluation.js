@@ -41,7 +41,7 @@ const score = (x) => x.toFixed(2);
 export function formatReport({ results, hitAt, mrr }) {
   const notFirst = results.filter((r) => r.rank !== 1);
   return [
-    `${results.length} questions`,
+    `${results.length} ${results.length === 1 ? "question" : "questions"}`,
     ...Object.entries(hitAt).map(([n, rate]) => `hit@${n}`.padEnd(7) + score(rate)),
     `MRR    ${score(mrr)}`,
     ...(notFirst.length > 0 ? ["Not first:", ...notFirst.map((r) => `  ${String(r.rank ?? "miss").padEnd(6)}${r.question}  (${r.first ? `first: ${r.first}` : "nothing found"})`)] : []),

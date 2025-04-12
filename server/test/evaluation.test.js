@@ -90,6 +90,11 @@ test("the report gives the scores and lists each question that missed the top pl
   ]);
 });
 
+test("a report where every question came first has no list of misses", () => {
+  const report = formatReport({ results: [{ question: "trip?", rank: 1, first: "lisbon-trip.md" }], hitAt: { 1: 1, 3: 1, 6: 1 }, mrr: 1 });
+  assert.deepEqual(report.split("\n"), ["1 question", "hit@1  1.00", "hit@3  1.00", "hit@6  1.00", "MRR    1.00"]);
+});
+
 test("npm run eval scores the sample notes with no API key set", async () => {
   const server = fileURLToPath(new URL("..", import.meta.url));
   const { stdout } = await promisify(execFile)(process.execPath, ["scripts/eval.js"], { cwd: server, env: { PATH: process.env.PATH } });

@@ -6,7 +6,7 @@ test("the paid smoke test refuses to run without --yes or without a key", () => 
   assert.match(smokeRefusal({ argv: [], env: { OPENAI_API_KEY: "sk-x" } }), /one real request to OpenAI, which is billed\. Run it with --yes/);
   assert.match(smokeRefusal({ argv: ["--yes"], env: {} }), /OPENAI_API_KEY is not set/);
   assert.match(smokeRefusal({ argv: ["--yes"], env: { OPENAI_API_KEY: "  " } }), /OPENAI_API_KEY is not set/);
-  assert.match(smokeRefusal({ argv: ["yes", "-y"], env: { OPENAI_API_KEY: "sk-x" } }), /--yes/);
+  for (const argv of [["yes", "-y"], ["--y"], ["--yesterday"], ["--yes=no"]]) assert.match(smokeRefusal({ argv, env: { OPENAI_API_KEY: "sk-x" } }), /--yes/, argv.join(" "));
   assert.equal(smokeRefusal({ argv: ["--yes"], env: { OPENAI_API_KEY: "sk-x" } }), null);
 });
 
