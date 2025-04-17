@@ -1,3 +1,5 @@
+import { MAX_EXCERPTS } from "./retrieval.js";
+
 // Retrieval quality over a fixed set of questions. A rank is the 1-based place
 // of the first expected note in the results, or null when it did not come.
 
@@ -24,7 +26,7 @@ export function firstHit(chunks, expected) {
 
 // search(question, k) is knowledge.search. Questions are asked one at a time,
 // in order, so a run is the same every time with the same embeddings.
-export async function evaluate(search, questions, k) {
+export async function evaluate(search, questions, k = MAX_EXCERPTS) {
   const results = [];
   for (const { question, expect } of questions) {
     const chunks = await search(question, k);

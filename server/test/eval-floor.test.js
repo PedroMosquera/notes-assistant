@@ -15,7 +15,7 @@ const questions = JSON.parse(await readFile(new URL("../eval/questions.json", im
 // Raise them when retrieval gets better.
 test("retrieval over the sample notes stays above its measured floor", async () => {
   const knowledge = await loadKnowledge(sampleNotes, new WordEmbeddings());
-  const { hitAt, mrr, results } = await evaluate(knowledge.search, questions, 6);
+  const { hitAt, mrr, results } = await evaluate(knowledge.search, questions);
   const missed = results.filter((r) => r.rank !== 1).map((r) => `${r.rank ?? "miss"} ${r.question}`).join("\n");
   assert.ok(hitAt[1] >= 0.85, `hit@1 ${hitAt[1]}\n${missed}`);
   assert.ok(hitAt[3] >= 0.95, `hit@3 ${hitAt[3]}\n${missed}`);

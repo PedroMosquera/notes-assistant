@@ -26,7 +26,9 @@ const MAX_PER_NOTE = 3;
 // reordered by adding a small bonus for the question's own words, so an exact
 // name or code outranks a vaguely similar chunk, but words alone never beat a
 // clearly closer one.
-export async function retrieve(index, query, k = 6, maxChars = 4000) {
+export const MAX_EXCERPTS = 6;
+
+export async function retrieve(index, query, k = MAX_EXCERPTS, maxChars = 4000) {
   const terms = queryTerms(query);
   const found = await index.similaritySearchWithScore(query, Math.max(k * 3, MIN_CANDIDATES));
   const docs = found

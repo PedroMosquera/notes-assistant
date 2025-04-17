@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { evaluate, firstHit, formatReport, hitRate, meanReciprocalRank } from "../src/evaluation.js";
+import { MAX_EXCERPTS } from "../src/retrieval.js";
 
 // A rank is where the first expected note came in the results, 1 for the top,
 // or null when it did not come at all.
@@ -64,6 +65,13 @@ test("evaluate asks every question at k and scores the ranks", async () => {
   ]);
   assert.deepEqual(result.hitAt, { 1: 1 / 3, 3: 2 / 3, 6: 2 / 3 });
   assert.equal(result.mrr, (1 + 1 / 2) / 3);
+});
+
+test("without k, evaluate asks for as many excerpts as a chat gets", async () => {
+  const asked = [];
+  const result = await evaluate(async (question, k) => (asked.push(k), chunks), [{ question: "trip?", expect: [{ source: "lisbon-trip.md" }] }]);
+  assert.deepEqual(asked, [MAX_EXCERPTS]);
+  assert.deepEqual(Object.keys(result.hitAt), ["1", "3", String(MAX_EXCERPTS)]);
 });
 
 test("the report gives the scores and lists each question that missed the top place with what came first", () => {
