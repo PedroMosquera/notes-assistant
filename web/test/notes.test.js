@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, nextSetupCheck, unreachableNotice } from "../src/notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, headerStatus, keyNotice, nextPollDelay, nextSetupCheck, unreachableNotice } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -97,4 +97,15 @@ test("the page asks for the setup again only while the server has no key", () =>
   assert.equal(nextSetupCheck(null), null);
   assert.equal(nextSetupCheck({ key: true }), null);
   assert.equal(nextSetupCheck({ key: false }), 5000);
+});
+
+// The header line is the page's one status region, so a screen reader hears
+// the key notice when it appears too.
+test("the header status carries the key notice, but not while the server does not answer", () => {
+  const ready = { state: "ready", noteCount: 3 };
+  const noKey = { key: false };
+  assert.equal(headerStatus({ info: ready, failures: 0, reindex: { busy: false, text: null }, setup: { key: true } }), describeNotes(ready));
+  assert.equal(headerStatus({ info: ready, failures: 0, reindex: { busy: false, text: "No notes changed." }, setup: noKey }), `${describeNotes(ready)} No notes changed. ${keyNotice(noKey)}`);
+  assert.equal(headerStatus({ info: ready, failures: 0, reindex: { busy: true, text: null }, setup: noKey }), `Reading the notes folder again. ${keyNotice(noKey)}`);
+  assert.equal(headerStatus({ info: ready, failures: 2, reindex: { busy: false, text: null }, setup: noKey }), unreachableNotice(2));
 });

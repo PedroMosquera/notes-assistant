@@ -57,3 +57,11 @@ export const unreachableNotice = (failures) =>
 
 // Milliseconds until GET /api/setup is asked again, or null for never.
 export const nextSetupCheck = (setup) => (setup?.key === false ? 5000 : null);
+
+// reindex is the page's { busy, text } for Read notes again.
+export function headerStatus({ info, failures, reindex, setup }) {
+  const unreachable = unreachableNotice(failures);
+  if (unreachable) return unreachable;
+  const notes = reindex.busy ? "Reading the notes folder again." : [describeNotes(info), reindex.text];
+  return [notes, keyNotice(setup)].flat().filter(Boolean).join(" ");
+}
