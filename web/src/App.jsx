@@ -7,7 +7,7 @@ import { afterStorageEvent, persist } from "./sync.js";
 import { copyLabel, copyText } from "./clipboard.js";
 import { conversationMarkdown, downloadMarkdown, exportFileName } from "./export.js";
 import { ServerError, describeError, errorFromResponse } from "./failure.js";
-import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, unreachableNotice } from "./notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, nextSetupCheck, unreachableNotice } from "./notes.js";
 import { limitNotice, withinServerLimits } from "./limits.js";
 import { keyAction, keyboardHint, liveStatus, placeholderText, replyButtonName, replyNote, saveNotice } from "./hints.js";
 import { isNearBottom, scrollToBottom } from "./scroll.js";
@@ -55,6 +55,20 @@ export default function App() {
       .then((res) => (res.ok ? res.json() : null))
       .then(setSetup, () => {});
   }, [notesInfo, setup]);
+  useEffect(() => {
+    const delay = nextSetupCheck(setup);
+    if (delay === null) return;
+    // A new object even when nothing changed, so this effect runs again.
+    const again = () => setSetup((current) => ({ ...current }));
+    const timer = setTimeout(
+      () =>
+        fetch("/api/setup")
+          .then((res) => (res.ok ? res.json() : Promise.reject()))
+          .then(setSetup, again),
+      delay
+    );
+    return () => clearTimeout(timer);
+  }, [setup]);
 
   const following = useRef(true);
   useEffect(() => {

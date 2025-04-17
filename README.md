@@ -25,7 +25,7 @@ Put your OpenAI key in `.env` as `OPENAI_API_KEY`, and `NOTES_DIR=sample-notes` 
 npm start
 ```
 
-and open http://localhost:3001. The page says so when the server has no key.
+and open http://localhost:3001. The page says so when the server has no key, and the notice goes away once the server is restarted with one.
 
 ## Settings
 

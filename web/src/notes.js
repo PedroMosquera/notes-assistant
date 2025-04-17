@@ -54,3 +54,6 @@ export const keyNotice = (setup) =>
 // failures counts the GET /api/notes requests that failed in a row.
 export const unreachableNotice = (failures) =>
   failures >= 2 ? "The server does not answer. Start it with npm start, or npm run dev:server next to npm run dev:web. This page finds it once it runs." : null;
+
+// Milliseconds until GET /api/setup is asked again, or null for never.
+export const nextSetupCheck = (setup) => (setup?.key === false ? 5000 : null);

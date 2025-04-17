@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, unreachableNotice } from "../src/notes.js";
+import { canReindex, describeNotes, describeReindex, emptyThreadText, keyNotice, nextPollDelay, nextSetupCheck, unreachableNotice } from "../src/notes.js";
 
 test("says how many notes are loaded", () => {
   assert.equal(describeNotes({ state: "ready", noteCount: 1 }), "1 note loaded");
@@ -89,4 +89,12 @@ test("after two failed polls in a row the page says the server does not answer a
   assert.equal(unreachableNotice(1), null);
   assert.equal(unreachableNotice(2), "The server does not answer. Start it with npm start, or npm run dev:server next to npm run dev:web. This page finds it once it runs.");
   assert.equal(unreachableNotice(7), unreachableNotice(2));
+});
+
+// The key notice tells the user to restart the server, so the page asks again
+// until the restarted server has a key, and stops asking once it does.
+test("the page asks for the setup again only while the server has no key", () => {
+  assert.equal(nextSetupCheck(null), null);
+  assert.equal(nextSetupCheck({ key: true }), null);
+  assert.equal(nextSetupCheck({ key: false }), 5000);
 });
