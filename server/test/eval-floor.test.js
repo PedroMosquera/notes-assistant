@@ -9,8 +9,8 @@ import { WordEmbeddings } from "./helpers/word-embeddings.js";
 const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url));
 const questions = JSON.parse(await readFile(new URL("../eval/questions.json", import.meta.url), "utf8"));
 
-// The floors sit a little under what npm run eval gives today (hit@1 0.90,
-// hit@3 0.98, MRR 0.94 on 50 questions). A change to chunking, reranking or
+// The floors sit a little under what npm run eval gives today (hit@1 0.91,
+// hit@3 0.98, MRR 0.94 on 53 questions). A change to chunking, reranking or
 // the duplicate rules that costs more than a question or two fails here.
 // Raise them when retrieval gets better.
 test("retrieval over the sample notes stays above its measured floor", async () => {

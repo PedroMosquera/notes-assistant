@@ -74,7 +74,7 @@ It sends one short question to the model through the server's own code, so it is
 npm run eval
 ```
 
-This asks the 50 questions in `server/eval/questions.json` against `sample-notes`. It prints the share of questions whose expected note (or section) came first, in the top three and in the top six, the mean reciprocal rank, and each question that did not come first with what did. It needs no key and makes no calls, because it embeds with the same hashed word counts the tests use. So it measures that stand-in together with the chunking, reranking and duplicate rules, not how well `text-embedding-3-small` does on your notes. A test fails when the scores drop below a floor set a little under today's numbers.
+This asks the 53 questions in `server/eval/questions.json` against `sample-notes`. It prints the share of questions whose expected note (or section) came first, in the top three and in the top six, the mean reciprocal rank, and each question that did not come first with what did. It needs no key and makes no calls, because it embeds with the same hashed word counts the tests use. So it measures that stand-in together with the chunking, reranking and duplicate rules, not how well `text-embedding-3-small` does on your notes. A test fails when the scores drop below a floor set a little under today's numbers.
 
 ## API
 

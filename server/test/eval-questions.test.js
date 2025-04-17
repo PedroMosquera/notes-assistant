@@ -27,3 +27,10 @@ test("evaluation questions are written out and asked once", () => {
   assert.ok(questions.every((q) => typeof q.question === "string" && q.question.trim().length > 0));
   assert.equal(new Set(questions.map((q) => q.question.toLowerCase())).size, questions.length);
 });
+
+// A note asked about only once or twice moves the scores by luck.
+test("every sample note is the expected answer of at least five questions", async () => {
+  const notes = await loadNotes(sampleNotes);
+  const asked = (source) => questions.filter((q) => q.expect.some((e) => e.source === source)).length;
+  for (const note of notes) assert.ok(asked(note.source) >= 5, `${note.source}: ${asked(note.source)} questions`);
+});
