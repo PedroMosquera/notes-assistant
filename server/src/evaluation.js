@@ -34,7 +34,7 @@ export async function evaluate(search, questions, k = MAX_EXCERPTS) {
     results.push({ question, rank: firstHit(chunks, expect), first: top ? (top.heading ? `${top.source}: ${top.heading}` : top.source) : null });
   }
   const ranks = results.map((r) => r.rank);
-  const hitAt = Object.fromEntries([...new Set([1, 3, k])].map((n) => [n, hitRate(ranks, n)]));
+  const hitAt = Object.fromEntries([1, 3, k].map((n) => [n, hitRate(ranks, n)]));
   return { results, hitAt, mrr: meanReciprocalRank(ranks) };
 }
 

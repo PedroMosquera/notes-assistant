@@ -74,6 +74,11 @@ test("without k, evaluate asks for as many excerpts as a chat gets", async () =>
   assert.deepEqual(Object.keys(result.hitAt), ["1", "3", String(MAX_EXCERPTS)]);
 });
 
+test("a k of 3 scores the top three once", async () => {
+  const result = await evaluate(async () => chunks, [{ question: "bread?", expect: [{ source: "sourdough.md" }] }], 3);
+  assert.deepEqual(result.hitAt, { 1: 0, 3: 1 });
+});
+
 test("the report gives the scores and lists each question that missed the top place with what came first", () => {
   const report = formatReport({
     results: [
