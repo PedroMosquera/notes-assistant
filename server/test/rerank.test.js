@@ -52,6 +52,6 @@ test("long texts that differ in a date, an amount or a number are kept apart", (
   assert.equal(nearDuplicate(`${base} at 240 c`, `${base} at 240 c too`), true);
 });
 
-test("a text of fewer than eight words is never a near duplicate, even of itself", () => {
+test("fewer than eight words is never a near duplicate", () => {
   assert.equal(nearDuplicate("trip dates and the budget", "trip dates and the budget"), false);
 });

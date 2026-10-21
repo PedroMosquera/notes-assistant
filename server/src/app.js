@@ -11,7 +11,6 @@ import { createLimiter } from "./rate-limit.js";
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
-// A follow-up like "and back?" only makes sense with the question before it.
 function searchQuery(messages) {
   return messages
     .filter((m) => m.role === "user")
@@ -20,18 +19,11 @@ function searchQuery(messages) {
     .join("\n");
 }
 
-// Twenty a minute is more than anyone types, and each chat can be four billed
-// model requests.
-// Reading the notes again can be billed embeddings, once per changed chunk.
 const reindexLimit = () => createLimiter({ limit: 5, windowMs: 60_000 });
 const chatLimit = () => createLimiter({ limit: 20, windowMs: 60_000 });
 
-// The built page loads only its own script and style files and talks only to
-// this server, with nothing inline, so injected markup cannot run in it.
 const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-// Vite names each built asset after its content, so it can be kept for good.
-// The page and anything else is checked again on each load.
 function webHeaders(webDir) {
   const assets = path.join(webDir, "assets") + path.sep;
   return (res, file) => {
@@ -40,19 +32,12 @@ function webHeaders(webDir) {
   };
 }
 
-// notes is { state, knowledge } and may change while the server runs. A
-// knowledge that is already loaded can be passed on its own. webDir is the
-// built web app to serve next to the API, or none. keySet is whether the
-// server has an OpenAI key; the key itself never comes here.
 export function createApp({ stream, knowledge, notes: holder = readyNotes(knowledge), log = () => {}, searchTimeoutMs = 15_000, limiter = chatLimit(), reload, reindexLimiter = reindexLimit(), webDir, keySet = false }) {
   const app = express();
   app.disable("x-powered-by");
-  // The id ties a failed reply, whose text shows it, to the server's lines about it.
   app.use((req, res, next) => {
     const started = Date.now();
     req.id = randomUUID().slice(0, 8);
-    // This server answers data, never pages, so a browser has nothing to run
-    // or embed from it, and nothing here should be kept in a cache.
     res.set({
       "X-Request-Id": req.id,
       "X-Content-Type-Options": "nosniff",
@@ -62,21 +47,14 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     res.on("finish", () => log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms id=${req.id}`));
     next();
   });
-  // A page on another domain can be made to resolve to 127.0.0.1 (DNS
-  // rebinding) and would then reach the key through this server.
   app.use((req, res, next) => {
     if (LOCAL_HOST.test(req.headers.host ?? "")) return next();
     res.status(403).json({ error: "This server only answers requests for localhost.", code: "host" });
   });
-  // A page opened from another site is refused even if it can reach the port,
-  // since a request it sends carries the browser's Origin. Requests without
-  // one (curl, the dev proxy of a same-origin page) pass.
   app.use((req, res, next) => {
     if (req.headers.origin === undefined || LOCAL_ORIGIN.test(req.headers.origin)) return next();
     res.status(403).json({ error: "This server only answers pages opened from localhost.", code: "origin" });
   });
-  // 12000 characters of conversation can be 36000 bytes of UTF-8 before the JSON
-  // escaping and field names, so the body limit is well above the message limit.
   app.use(express.json({ limit: "64kb" }));
 
   app.get("/api/setup", (_req, res) => res.json({ key: keySet }));
@@ -85,11 +63,6 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     res.json({ noteCount: holder.knowledge?.noteCount ?? 0, state: holder.state, refreshing: holder.refreshing === true });
   });
 
-  // reload(previousKnowledge) resolves { knowledge, changes }.
-  // The Origin check lets a page on another localhost port through, and it
-  // could send a bodiless or form POST without a preflight. A JSON request
-  // needs one, and this server answers no preflight, so only a page served
-  // through the same origin can start a billed reindex.
   app.post("/api/reindex", async (req, res) => {
     if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
       return res.status(415).json({ error: "Send this request as JSON.", code: "bad_request" });
@@ -120,9 +93,6 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     }
     const { messages, error } = parseMessages(req.body?.messages);
     if (error) return res.status(400).json({ error, code: "bad_request" });
-    // Every provider call is billed, so a browser that went away must stop them.
-    // The notes search cannot be cancelled, but a page closed during it gets no
-    // chat call.
     const abort = new AbortController();
     res.on("close", () => {
       if (!res.writableFinished) abort.abort();
@@ -132,8 +102,6 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     let searchFailed = false;
     if (knowledge) {
       try {
-        // A provider that does not answer would otherwise hold the chat before
-        // it starts.
         let timer;
         const giveUp = new Promise((_, reject) => {
           timer = setTimeout(() => reject(Object.assign(new Error("search timed out"), { code: "ETIMEDOUT" })), searchTimeoutMs);
@@ -162,8 +130,6 @@ export function createApp({ stream, knowledge, notes: holder = readyNotes(knowle
     try {
       if (searchFailed) send("notice", { code: "notes_search_failed", notice: "The notes could not be searched for this reply, so it comes from the model alone." });
       if (notes.length > 0) {
-        // The reading event names a note as the model saw it, so this does too,
-        // or one note would show up as two.
         send("sources", { sources: [...new Set(notes.map((n) => escapeAttribute(n.source)))] });
       }
       const result = await stream(messages, (token) => (counts.tokens += 1, send("token", { token })), {

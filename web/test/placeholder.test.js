@@ -23,7 +23,7 @@ test("a reply that reached the length limit says so", () => {
   assert.equal(replyNote({ cut: "length" }), "The reply reached its length limit. Ask for the rest to continue.");
 });
 
-test("tells a screen reader what the reply is waiting for, and whether a copy worked", () => {
+test("tells a screen reader what is pending and if a copy worked", () => {
   const waiting = { role: "assistant", content: "", reading: "a.md" };
   assert.equal(liveStatus({ status: "loading", last: waiting, copied: { key: null, ok: true } }), "Reading a.md");
   assert.equal(liveStatus({ status: "idle", last: { role: "assistant", content: "x" }, copied: { key: 3, ok: true } }), "Copied");

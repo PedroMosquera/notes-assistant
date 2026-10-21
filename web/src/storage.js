@@ -28,10 +28,7 @@ function cleanMessage(m) {
   };
 }
 
-// Missing or blocked storage throws inside the try and reads as no conversation.
-// The saved text is untrusted: another tab, an old version or the user can
-// have changed it. Anything that does not fit the expected shape is dropped
-// whole rather than repaired.
+// stored text is untrusted, drop anything that is not the expected shape
 export function loadConversation(storage) {
   try {
     const raw = storage.getItem(STORAGE_KEY);
@@ -50,11 +47,9 @@ export function clearConversation(storage) {
   try {
     storage.removeItem(STORAGE_KEY);
   } catch {
-    // Blocked storage has nothing saved to remove.
   }
 }
 
-// Reading localStorage itself throws when site data is blocked.
 export function browserStorage() {
   try {
     return globalThis.localStorage;
@@ -67,13 +62,8 @@ export const LIST_KEY = "notes-chat.conversations";
 const LIST_VERSION = 2;
 const MAX_LIST_RAW_CHARS = 3_000_000;
 const MAX_ID_CHARS = 64;
-// A conversation past the server's limits cannot be continued but can still be
-// read, so it is kept: a full one plus the reply to its last question.
 const MAX_STORED_MESSAGES = MAX_MESSAGES + 1;
 
-// One saved conversation, or null. A bad one is dropped on its own so that
-// the others survive. The title is made from the messages, not trusted from
-// the file.
 function cleanItem(raw) {
   if (typeof raw?.id !== "string" || raw.id.length === 0 || raw.id.length > MAX_ID_CHARS) return null;
   if (!Array.isArray(raw.messages) || raw.messages.length === 0 || raw.messages.length > MAX_STORED_MESSAGES) return null;
@@ -88,8 +78,6 @@ const cleanDeleted = (raw) =>
     .map(({ id, at }) => ({ id, at }))
     .slice(0, MAX_DELETED);
 
-// The saved list as { activeId, items, deleted }, or null when there is none
-// that can be read. Storage that cannot be read or parsed reads as nothing saved.
 function readList(storage) {
   try {
     const raw = storage.getItem(LIST_KEY);
@@ -107,9 +95,6 @@ function readList(storage) {
   }
 }
 
-// The saved conversations as { activeId, items, deleted }, always with an active one.
-// Without a list, the single conversation an older version saved becomes the
-// first one. newId and now make the conversation that has no saved id.
 export function loadConversations(storage, { newId, now }) {
   const fresh = () => ({ id: newId(), title: UNTITLED, messages: [], updatedAt: now });
   const saved = readList(storage);
@@ -126,14 +111,6 @@ export function loadConversations(storage, { newId, now }) {
 
 const isQuotaError = (err) => err?.name === "QuotaExceededError" || err?.code === 22;
 
-// Returns null when nothing was stored, or { dropped, saved }: the ids of the
-// conversations left out to make it fit, and the state that was written. The
-// list another tab saved is merged in first, so an older copy here never
-// overwrites a newer one there and a deletion there holds. A full storage
-// drops the oldest conversation that is not active and tries again. Empty
-// conversations are not worth keeping, and a list with none and no deletions
-// removes the saved one. Replies cut off by Stop or an error are left out.
-// Storage can be disabled or refuse, and the chat must keep working either way.
 export function saveConversations(storage, local, { newId = newConversationId, now = Date.now() } = {}) {
   const stored = readList(storage);
   const state = stored ? mergeLibraries(local, stored, { newId, now }) : local;

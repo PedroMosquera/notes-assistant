@@ -6,8 +6,6 @@ import { fileURLToPath } from "node:url";
 import { evaluate, firstHit, formatReport, hitRate, meanReciprocalRank } from "../src/evaluation.js";
 import { MAX_EXCERPTS } from "../src/retrieval.js";
 
-// A rank is where the first expected note came in the results, 1 for the top,
-// or null when it did not come at all.
 test("hit rate at k is the share of questions whose note came in the first k", () => {
   const ranks = [1, 2, 3, null];
   assert.equal(hitRate(ranks, 1), 0.25);
@@ -79,7 +77,7 @@ test("a k of 3 scores the top three once", async () => {
   assert.deepEqual(result.hitAt, { 1: 0, 3: 1 });
 });
 
-test("the report gives the scores and lists each question that missed the top place with what came first", () => {
+test("report gives scores and lists each missed question", () => {
   const report = formatReport({
     results: [
       { question: "trip?", rank: 1, first: "lisbon-trip.md: Lisbon trip" },

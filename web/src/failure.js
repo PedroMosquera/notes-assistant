@@ -6,9 +6,6 @@ export class ServerError extends Error {
   }
 }
 
-// The server answers a refused request with JSON, but a proxy or a limit
-// can answer with HTML or nothing, and that must not turn into a parse error.
-// A 429 is the server's own chat limit, which passes, so it can be retried.
 const FALLBACK = {
   unavailable: "The server could not handle the request. Try again.",
   rate_limit: "Too many messages. Wait a minute and try again.",
@@ -24,8 +21,6 @@ export async function errorFromResponse(res) {
   return new ServerError(FALLBACK[code], code, res.headers.get("x-request-id") ?? undefined);
 }
 
-// Only ServerError text is shown as is: it was written by the server for the
-// user. Other errors come from the browser and read as noise.
 export function describeError(err) {
   const shown = describeServerError(err);
   return err instanceof ServerError && err.requestId ? { ...shown, text: `${shown.text} (Reference ${err.requestId}.)` } : shown;

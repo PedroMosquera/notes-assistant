@@ -21,7 +21,7 @@ test("loads a saved conversation with its sources", () => {
   assert.deepEqual(loadConversation(fakeStorage(stored(messages))), messages);
 });
 
-test("returns an empty conversation when nothing is saved or storage is missing", () => {
+test("returns an empty conversation without storage", () => {
   assert.deepEqual(loadConversation(fakeStorage()), []);
   assert.deepEqual(loadConversation(undefined), []);
   assert.deepEqual(loadConversation(null), []);
@@ -100,7 +100,7 @@ test("finds no browser storage when the runtime has none or refuses access", () 
 
 const thread = (n, text) => Array.from({ length: n }, (_, i) => (i % 2 ? assistant(text) : user(text)));
 
-test("stores only a conversation the server would accept: 20 messages and 12000 characters", () => {
+test("stores only conversations the server would accept", () => {
   const ok = thread(20, "hi");
   assert.deepEqual(loadConversation(fakeStorage(stored(ok))), ok);
   assert.deepEqual(loadConversation(fakeStorage(stored(thread(21, "hi")))), []);
@@ -110,11 +110,11 @@ test("stores only a conversation the server would accept: 20 messages and 12000 
   assert.deepEqual(loadConversation(fakeStorage(stored([user("a".repeat(2001))]))), []);
 });
 
-test("a saved cut field with another value drops the conversation like any other bad shape", () => {
+test("a bad cut value drops the conversation", () => {
   assert.deepEqual(loadConversation(fakeStorage(stored([user("a"), { role: "assistant", content: "b", cut: "<b>" }]))), []);
 });
 
-test("keeps an answer's citations, also an empty list, through a save and a load", () => {
+test("keeps citations through a save and a load", () => {
   const storage = listStorage();
   const messages = [
     user("when?"),
@@ -126,7 +126,7 @@ test("keeps an answer's citations, also an empty list, through a save and a load
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, messages);
 });
 
-test("drops a saved conversation whose citations are not of the expected shape", () => {
+test("drops a conversation with malformed citations", () => {
   for (const citations of ["a.md", [null], [{ source: 7 }], [{ source: "a.md", section: 7 }], [{ source: "a.md", extra: "<b>" }]]) {
     const raw = stored([user("q"), { role: "assistant", content: "a", citations }]);
     assert.deepEqual(loadConversation(fakeStorage(raw)), [], JSON.stringify(citations));
@@ -147,20 +147,20 @@ const listStorage = (initial = {}) => {
 const item = (id, messages, updatedAt = 1) => ({ id, title: "ignored", messages, updatedAt });
 const listOf = (items, activeId = items[0]?.id) => JSON.stringify({ version: 2, activeId, items });
 
-test("loads the saved conversations with titles taken from the messages, not from the file", () => {
+test("loads conversations with titles built from messages", () => {
   const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("Where is the key?"), assistant("Hall.")], 5), item("b", [user("Other")], 3)], "b") });
   const state = loadConversations(storage, { newId, now: 9 });
   assert.equal(state.activeId, "b");
   assert.deepEqual(state.items.map((c) => [c.id, c.title, c.updatedAt]), [["a", "Where is the key?", 5], ["b", "Other", 3]]);
 });
 
-test("starts with one empty conversation when nothing is saved or storage is missing", () => {
+test("starts with one empty conversation", () => {
   const empty = { activeId: "fresh", items: [{ id: "fresh", title: "New conversation", messages: [], updatedAt: 9 }], deleted: [] };
   assert.deepEqual(loadConversations(listStorage(), { newId, now: 9 }), empty);
   assert.deepEqual(loadConversations(undefined, { newId, now: 9 }), empty);
 });
 
-test("an active id that is not saved makes a fresh empty conversation the active one, in front", () => {
+test("an unknown active id gives a new active conversation", () => {
   const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])], "gone") });
   const state = loadConversations(storage, { newId, now: 9 });
   assert.deepEqual(state.items.map((c) => c.id), ["fresh", "a"]);
@@ -208,7 +208,7 @@ test("the new list wins over an older single conversation", () => {
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.id), ["a"]);
 });
 
-test("saving writes the list, loading returns it, and the older single copy is removed", () => {
+test("saving writes the list and removes the old copy", () => {
   const storage = listStorage({ [STORAGE_KEY]: stored([user("old")]) });
   const state = {
     activeId: "b",
@@ -243,7 +243,7 @@ test("saving never throws when storage is disabled or refuses", () => {
   assert.equal(saveConversations(refusing, { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q")], updatedAt: 1 }] }), null);
 });
 
-test("a list over the size cap, or of another version, is not read even when it parses", () => {
+test("an oversized or wrong version list is ignored", () => {
   const good = [item("a", [user("q")])];
   const tooBig = JSON.stringify({ version: 2, activeId: "a", items: good, pad: "x".repeat(3_000_001) });
   for (const raw of [tooBig, JSON.stringify({ version: 3, activeId: "a", items: good })]) {
@@ -251,20 +251,19 @@ test("a list over the size cap, or of another version, is not read even when it 
   }
 });
 
-test("a fresh conversation takes a place of the twenty when the active one was lost", () => {
+test("a fresh conversation takes a slot of the twenty", () => {
   const items = Array.from({ length: 20 }, (_, i) => item(`c${i}`, [user(`q${i}`)]));
   const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "gone") }), { newId, now: 9 });
   assert.equal(state.items.length, 20);
   assert.deepEqual([state.items[0].id, state.items[19].id], ["fresh", "c18"]);
 });
 
-test("a time that is not a number is read as zero, and a null message drops only its own conversation", () => {
+test("a bad time reads as zero, a null message drops its conversation", () => {
   const items = [{ ...item("a", [user("q")]), updatedAt: "yesterday" }, item("b", [user("r"), null]), item("c", [user("s")], 7)];
   const state = loadConversations(listStorage({ [LIST_KEY]: listOf(items, "a") }), { newId, now: 9 });
   assert.deepEqual(state.items.map((c) => [c.id, c.updatedAt]), [["a", 0], ["c", 7]]);
 });
 
-// Storage that refuses a value of more than limit characters, as a full one does.
 const smallStorage = (limit) => {
   const storage = listStorage();
   const set = storage.setItem;
@@ -276,7 +275,7 @@ const smallStorage = (limit) => {
 };
 const conv = (id, text, updatedAt) => ({ id, title: text, messages: [user(text)], updatedAt });
 
-test("when storage is full, the oldest conversations that are not active are dropped until the list fits", () => {
+test("a full storage drops the oldest inactive conversations", () => {
   const storage = smallStorage(900);
   const state = { activeId: "c", items: [conv("a", "x".repeat(150), 40), conv("b", "y".repeat(150), 10), conv("c", "z".repeat(150), 20), conv("d", "w".repeat(150), 30)] };
   const result = saveConversations(storage, state);
@@ -287,7 +286,7 @@ test("when storage is full, the oldest conversations that are not active are dro
   assert.equal(loaded.activeId, "c");
 });
 
-test("the active conversation is never dropped, and a list that cannot fit leaves what was saved", () => {
+test("the active one stays, and a list that cannot fit is not saved", () => {
   const storage = smallStorage(300);
   const kept = { activeId: "a", items: [conv("a", "small", 1)] };
   assert.deepEqual(saveConversations(storage, kept).dropped, []);
@@ -296,7 +295,7 @@ test("the active conversation is never dropped, and a list that cannot fit leave
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.title), ["small"]);
 });
 
-test("a refusal that is not about size is not retried by dropping conversations", () => {
+test("a refusal unrelated to size is not retried", () => {
   let calls = 0;
   const storage = { getItem: () => null, setItem: () => { calls += 1; throw new Error("SecurityError"); }, removeItem: () => {} };
   assert.equal(saveConversations(storage, { activeId: "a", items: [conv("a", "q", 1), conv("b", "r", 0)] }), null);
@@ -309,7 +308,7 @@ test("clearing never throws when storage is disabled or refuses", () => {
   assert.doesNotThrow(() => clearConversation(undefined));
 });
 
-test("saves only complete messages and drops fields that are not part of the shape", () => {
+test("saves complete messages and drops unknown fields", () => {
   const storage = listStorage();
   const messages = [user("hi"), { role: "assistant", content: "ok", reading: "a.md" }, { role: "assistant", content: "" }];
   saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "hi", messages, updatedAt: 1 }] });
@@ -323,9 +322,6 @@ test("a reply cut at the length limit keeps its note after a reload", () => {
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items[0].messages, messages);
 });
 
-// A reply of 512 tokens can be longer than the 2000 characters the server takes
-// per message, and the last question of a full conversation gets a 21st
-// message. Neither can be continued, but both must still be kept.
 test("a conversation past the server's limits is saved and loads again", () => {
   const storage = listStorage();
   const longReply = [user("tell me everything"), assistant("a".repeat(2600))];
@@ -343,12 +339,12 @@ test("a conversation past the server's limits is saved and loads again", () => {
   assert.equal(loaded[2].messages[1].content.length, 2600);
 });
 
-test("a saved conversation with more messages than a full one can reach is not read", () => {
+test("a conversation with too many messages is not read", () => {
   const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("ok")]), item("many", thread(22, "hi"))]) });
   assert.deepEqual(loadConversations(storage, { newId, now: 9 }).items.map((c) => c.id), ["a"]);
 });
 
-test("keeps a reply's notice through a save and a load, and drops a conversation whose notice is not text", () => {
+test("keeps a reply notice, drops a non-text notice", () => {
   const storage = listStorage();
   const messages = [user("q"), { role: "assistant", content: "a", notice: "No notes this time." }];
   saveConversations(storage, { activeId: "a", items: [{ id: "a", title: "q", messages, updatedAt: 1 }] });
@@ -359,7 +355,7 @@ test("keeps a reply's notice through a save and a load, and drops a conversation
   }
 });
 
-test("the deletions are saved with the list and read back, and bad entries among them are dropped", () => {
+test("saves and reads deletions, dropping bad entries", () => {
   const storage = listStorage();
   const state = { activeId: "a", items: [{ id: "a", title: "q", messages: [user("q")], updatedAt: 4 }], deleted: [{ id: "b", at: 3 }] };
   saveConversations(storage, state);
@@ -369,15 +365,13 @@ test("the deletions are saved with the list and read back, and bad entries among
   assert.deepEqual(loadConversations(listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])]) }), { newId, now: 9 }).deleted, []);
 });
 
-test("a list with nothing left but deletions is still saved, so the deletions reach the other tabs", () => {
+test("a list of only deletions is still saved", () => {
   const storage = listStorage({ [LIST_KEY]: listOf([item("a", [user("q")])]) });
   saveConversations(storage, { activeId: "n", items: [{ id: "n", title: "x", messages: [], updatedAt: 5 }], deleted: [{ id: "a", at: 5 }] });
   assert.deepEqual(JSON.parse(storage.data.get(LIST_KEY)).deleted, [{ id: "a", at: 5 }]);
 });
 
-// Tabs A and B both had X. A saved two more turns in X and a new Z. B saving
-// its old copy of X must not undo that.
-test("saving takes in what another tab saved since, so an older copy does not overwrite a newer one", () => {
+test("saving keeps what another tab saved since", () => {
   const storage = listStorage({ [LIST_KEY]: listOf([item("z", [user("z")], 3), item("x", thread(4, "x"), 2)], "z") });
   const result = saveConversations(storage, { activeId: "x", items: [item("x", thread(2, "x"), 1)], deleted: [] });
   const stored = loadConversations(storage, { newId, now: 9 });
@@ -385,7 +379,7 @@ test("saving takes in what another tab saved since, so an older copy does not ov
   assert.deepEqual(result.saved.items.map((c) => [c.id, c.messages.length]), [["z", 1], ["x", 4]]);
 });
 
-test("a deletion another tab saved holds when this tab saves its copy from before it", () => {
+test("another tab's deletion survives an older save", () => {
   const storage = listStorage({ [LIST_KEY]: JSON.stringify({ version: 2, activeId: "a", items: [item("a", [user("a")], 1)], deleted: [{ id: "x", at: 5 }] }) });
   saveConversations(storage, { activeId: "a", items: [item("a", [user("a")], 1), item("x", [user("x")], 2)], deleted: [] }, { newId, now: 9 });
   const stored = loadConversations(storage, { newId, now: 9 });

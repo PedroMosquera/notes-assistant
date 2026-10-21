@@ -2,13 +2,9 @@ import { replyNote } from "./hints.js";
 import { describeCitations } from "./sources.js";
 
 const pad = (n) => String(n).padStart(2, "0");
-// The local date, which is the day the user sees, not the UTC one.
 const localDay = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-// The export uses level 1 and 2 headings for its title and turns, so a line
-// of a message that reads as one is escaped: an ATX heading (up to three
-// spaces of indent) or the === and --- underline of a setext heading. Deeper
-// headings in a reply stay.
+// escape lines that would read as h1/h2 headings inside the export
 const ATX = /^( {0,3})(#{1,2}(?:\s|$))/;
 const UNDERLINE = /^( {0,3})((?:=+|-+)\s*$)/;
 
@@ -38,8 +34,7 @@ export function conversationMarkdown(messages, date) {
 
 export const exportFileName = (date) => `notes-chat-${localDay(date)}.md`;
 
-// A browser may read the blob some time after click() returns, and a URL
-// revoked before that is a failed download, so it is released only later.
+// revoke later, some browsers read the blob after click() returns
 const REVOKE_AFTER_MS = 30_000;
 
 export function downloadMarkdown(text, fileName, env = globalThis) {

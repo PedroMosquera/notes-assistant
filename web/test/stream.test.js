@@ -46,7 +46,7 @@ test("reads several events from one chunk and skips comment lines", async () => 
   ]);
 });
 
-test("reads events whose lines end in CRLF, even when the CR and LF arrive apart", async () => {
+test("reads CRLF events split across chunks", async () => {
   const events = await collect(
     bodyOf(['event: token\r\ndata: {"token":"a"}\r\n\r', '\nevent: done\r\ndata: {}\r\n\r\n'])
   );

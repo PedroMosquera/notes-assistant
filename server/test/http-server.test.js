@@ -52,7 +52,7 @@ test("closes a request whose body never arrives", { timeout: 5000 }, async () =>
   }
 });
 
-test("listens on the loopback address only, so the network cannot reach the key", async () => {
+test("listens on loopback only", async () => {
   const server = await listenLocal(createHttpServer(app), 0);
   try {
     assert.equal(server.address().address, "127.0.0.1");
@@ -70,7 +70,7 @@ test("reports a port that is already taken instead of failing later", async () =
   }
 });
 
-test("leaves no error listener behind once it listens, so a later server error is not swallowed", async () => {
+test("leaves no error listener behind once listening", async () => {
   const server = createHttpServer(app);
   const before = server.listenerCount("error");
   await listenLocal(server, 0);

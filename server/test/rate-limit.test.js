@@ -14,7 +14,7 @@ test("lets limit requests through in a window and refuses the next", () => {
   assert.equal(take().ok, false);
 });
 
-test("says how long until the oldest request leaves the window, and lets one through then", () => {
+test("says how long until the oldest request leaves the window", () => {
   const c = clock();
   const take = createLimiter({ limit: 2, windowMs: 60_000, now: c.now });
   take();
@@ -50,7 +50,7 @@ test("frees every request that has left the window, not one at a time", () => {
   assert.deepEqual([take().ok, take().ok], [true, true]);
 });
 
-test("by default the wait does not follow the wall clock, which can be set back", (t) => {
+test("the default wait ignores the wall clock", (t) => {
   let wall = 1_700_000_000_000;
   t.mock.method(Date, "now", () => wall);
   const take = createLimiter({ limit: 1, windowMs: 1000 });

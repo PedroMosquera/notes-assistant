@@ -24,7 +24,7 @@ test("an account out of credit says what to do and offers no Retry", () => {
   assert.match(shown.text, /Add credit or raise the usage limit in the OpenAI account, then try again\./);
 });
 
-test("a request the server refused offers no Retry and shows the server's reason", () => {
+test("a refused request shows the reason and no Retry", () => {
   const shown = describeError(new ServerError("The conversation is too long.", "request"));
   assert.deepEqual(shown, { text: "The conversation is too long.", retry: false });
 });
@@ -61,7 +61,7 @@ test("a 5xx with a body that is not JSON can be retried", async () => {
   assert.ok(!shown.text.includes("Bad gateway"));
 });
 
-test("JSON without an error text falls back to the generic message and never shows an object", async () => {
+test("JSON without error text falls back to a generic message", async () => {
   for (const body of ['{"message":"x"}', '{"error":{"code":1}}', "null"]) {
     const err = await errorFromResponse(new Response(body, { status: 400 }));
     const shown = describeError(err);
@@ -70,7 +70,7 @@ test("JSON without an error text falls back to the generic message and never sho
   }
 });
 
-test("the server's own rate limit shows its text and offers Retry, also without a JSON body", async () => {
+test("a rate limit shows its text and offers Retry", async () => {
   const limited = await errorFromResponse(new Response(JSON.stringify({ error: "Too many messages. Try again in 12 seconds." }), { status: 429 }));
   assert.deepEqual(describeError(limited), { text: "Too many messages. Try again in 12 seconds.", retry: true });
   const bare = describeError(await errorFromResponse(new Response("", { status: 429 })));
@@ -84,7 +84,7 @@ test("a refused request carries the server's request id into the shown text", as
   assert.deepEqual(shown, { text: "The conversation is too long. (Reference ab12cd34.)", retry: false });
 });
 
-test("an error event of the reply carries the request id too, also with a fixed advice added", () => {
+test("an error event carries the request id too", () => {
   const shown = describeError(new ServerError("The server's OpenAI key was rejected.", "auth", "ab12cd34"));
   assert.match(shown.text, /Retrying will not help until the key is fixed on the server\. \(Reference ab12cd34\.\)$/);
 });

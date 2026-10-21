@@ -4,8 +4,6 @@ import { lexicalScore, nearDuplicate, queryTerms } from "./rerank.js";
 
 export async function buildIndex(notes, embeddings) {
   const docs = await chunkNotes(notes);
-  // The heading path is embedded with the chunk so a question about a section
-  // matches text that never repeats the section's name.
   const texts = docs.map((d) => (d.metadata.heading ? `${d.metadata.heading}\n${d.pageContent}` : d.pageContent));
   const store = new MemoryVectorStore(embeddings);
   await store.addVectors(await embeddings.embedDocuments(texts), docs);
@@ -18,14 +16,6 @@ const LEXICAL_WEIGHT = 0.1;
 const MIN_CANDIDATES = 20;
 const MAX_PER_NOTE = 3;
 
-// Returns up to k chunks as [{ source, text, heading }], best first, stopping
-// before the note text passes maxChars. The best chunk is always kept, so a
-// long one cannot leave the model with nothing. A chunk whose text was already
-// returned, or nearly (a copied note), is left out, and one note gives at most three
-// chunks (read_note is for the rest). The closest chunks by embedding are
-// reordered by adding a small bonus for the question's own words, so an exact
-// name or code outranks a vaguely similar chunk, but words alone never beat a
-// clearly closer one.
 export const MAX_EXCERPTS = 6;
 
 export async function retrieve(index, query, k = MAX_EXCERPTS, maxChars = 4000) {

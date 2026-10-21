@@ -5,7 +5,7 @@ import { READ_NOTE, readNoteCall } from "../src/tools.js";
 const notes = new Map([["a.md", "alpha"], ["sub/b.md", "beta"]]);
 const readNote = (source) => notes.get(source);
 
-test("describes read_note as a function that takes one required source string", () => {
+test("describes read_note as a function with one source string", () => {
   assert.equal(READ_NOTE.name, "read_note");
   assert.deepEqual(READ_NOTE.parameters.required, ["source"]);
   assert.equal(READ_NOTE.parameters.properties.source.type, "string");
@@ -43,7 +43,7 @@ test("cuts a very long note and says so", () => {
   assert.match(text, /\[note cut at 6000 characters\]/);
 });
 
-test("keeps exactly the first 6000 characters of a note and cuts only past that", () => {
+test("keeps exactly the first 6000 characters of a note", () => {
   const read = (text) => readNoteCall('{"source":"n.md"}', () => text).text;
   const body = (out) => out.replace(/^<note source="n\.md">\n/, "").replace(/\n<\/note>$/, "");
   assert.equal(body(read("a".repeat(6000))), "a".repeat(6000));

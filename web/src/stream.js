@@ -1,4 +1,3 @@
-// Yields { event, data } for each server-sent event in a fetch response body.
 export async function* readEvents(body) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -19,8 +18,7 @@ export async function* readEvents(body) {
   }
 }
 
-// A body that ends without done or error is a reply cut off on the way, for
-// example by a proxy, and must not be kept as a finished one.
+// a body that ends without done or error was cut off, not finished
 export async function* readChatEvents(body) {
   let ended = false;
   for await (const e of readEvents(body)) {

@@ -1,6 +1,3 @@
-// Scores retrieval over the sample notes with the questions in eval/questions.json.
-// It uses the hashed word embeddings of the tests, so it needs no key and costs
-// nothing, and it measures that stand-in, not text-embedding-3-small.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { evaluate, formatReport } from "../src/evaluation.js";

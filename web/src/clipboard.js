@@ -1,6 +1,4 @@
-// Resolves to whether the text was copied. The Clipboard API needs a secure
-// page and a permission grant, so the old selection-and-copy route is kept for
-// when it refuses.
+// the Clipboard API needs a secure page, so fall back to execCommand
 export async function copyText(text, env = globalThis) {
   try {
     await env.navigator.clipboard.writeText(text);
@@ -27,5 +25,4 @@ function copyThroughSelection(text, document) {
   }
 }
 
-// state is { key, ok } for the last copy, with key naming the button used.
 export const copyLabel = (state, key, label) => (state.key === key ? (state.ok ? "Copied" : "Copy failed") : label);

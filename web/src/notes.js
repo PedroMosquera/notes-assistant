@@ -1,5 +1,3 @@
-// What the header says about the notes. info is the answer of GET /api/notes,
-// or null while it is unknown.
 const count = (n) => `${n} ${n === 1 ? "note" : "notes"}`;
 
 export function describeNotes(info) {
@@ -18,9 +16,6 @@ export function describeNotes(info) {
 const POLL_MS = 1500;
 const MAX_POLL_MS = 30_000;
 
-// Milliseconds until the next GET /api/notes, or null when the answer will not
-// change. failures counts the requests that failed in a row, for example while
-// the server is still starting or restarting.
 export function nextPollDelay(info, failures) {
   if (failures > 0) return Math.min(POLL_MS * 2 ** (failures - 1), MAX_POLL_MS);
   if (info === null) return 0;
@@ -35,7 +30,6 @@ export function emptyThreadText(info) {
 
 export const canReindex = (info) => (info?.state === "ready" || info?.state === "failed") && !info.refreshing;
 
-// What the server's list of changes comes to, in words: "2 notes added, 1 changed".
 export function describeReindex({ added, changed, removed }) {
   const parts = [
     [added.length, "added"],
@@ -47,18 +41,14 @@ export function describeReindex({ added, changed, removed }) {
   return `${count(first)} ${word}${rest.map(([n, w]) => `, ${n} ${w}`).join("")}.`;
 }
 
-// setup is the answer of GET /api/setup, or null while it is unknown.
 export const keyNotice = (setup) =>
   setup?.key === false ? "The server has no OpenAI key, so replies will fail. Put OPENAI_API_KEY in the .env file in the repository root and restart the server." : null;
 
-// failures counts the GET /api/notes requests that failed in a row.
 export const unreachableNotice = (failures) =>
   failures >= 2 ? "The server does not answer. Start it with npm start, or npm run dev:server next to npm run dev:web. This page finds it once it runs." : null;
 
-// Milliseconds until GET /api/setup is asked again, or null for never.
 export const nextSetupCheck = (setup) => (setup?.key === false ? 5000 : null);
 
-// reindex is the page's { busy, text } for Read notes again.
 export function headerStatus({ info, failures, reindex, setup }) {
   const unreachable = unreachableNotice(failures);
   if (unreachable) return unreachable;

@@ -8,8 +8,6 @@ const user = (content) => ({ role: "user", content });
 const assistant = (content) => ({ role: "assistant", content });
 const turns = (n) => Array.from({ length: n }, (_, i) => (i % 2 ? assistant(`a${i}`) : user(`q${i}`)));
 
-// One localStorage shared by the tabs, which tells the other tabs of each
-// change the way the browser's storage event does.
 function browser() {
   const data = new Map();
   const tabs = [];
@@ -27,8 +25,6 @@ function browser() {
   };
   const open = () => {
     const tab = { busy: false, pending: false, lib: loadConversations(storage, options({})) };
-    // The page saves whenever its state is replaced by a new one, as the
-    // effect on the library does, so a save that changes the state saves again.
     tab.save = () => {
       storage.writer = tab;
       for (let i = 0; i < 5; i += 1) {
@@ -47,7 +43,6 @@ function browser() {
     tabs.push(tab);
     return tab;
   };
-  // Lets every tab handle the events it got until none are left.
   const settle = () => {
     for (let round = 0; round < 10 && tabs.some((t) => t.pending); round += 1) for (const t of tabs) if (t.pending) t.hear();
     assert.ok(!tabs.some((t) => t.pending), "the tabs keep writing");
@@ -58,7 +53,7 @@ function browser() {
 
 const count = (lib, id) => lib.items.find((c) => c.id === id)?.messages.length;
 
-test("two tabs on the same conversation: turns added in one are not undone by the other", () => {
+test("turns added in one tab are not undone by the other", () => {
   const b = browser();
   const tabA = b.open();
   tabA.change((lib, now) => setMessages(lib, turns(2), now));
@@ -75,7 +70,7 @@ test("two tabs on the same conversation: turns added in one are not undone by th
   assert.equal(activeConversation(tabB.lib).messages.length, 4, "the open conversation follows the newer copy");
 });
 
-test("what another tab changes while a reply arrives here holds after the reply ends", () => {
+test("another tab's changes hold after a reply ends", () => {
   const b = browser();
   const tabA = b.open();
   tabA.change((lib, now) => setMessages(lib, turns(2), now));
@@ -97,7 +92,7 @@ test("what another tab changes while a reply arrives here holds after the reply 
   assert.deepEqual(tabA.lib.items.map((c) => c.id).sort(), ["w", "y"]);
 });
 
-test("a conversation deleted in one tab goes from the tab that has it open, which gets a blank one", () => {
+test("a conversation deleted in one tab is closed in the other", () => {
   const b = browser();
   const tabA = b.open();
   tabA.change((lib, now) => setMessages(lib, turns(2), now));
@@ -111,8 +106,6 @@ test("a conversation deleted in one tab goes from the tab that has it open, whic
   assert.ok(b.data.has(LIST_KEY));
 });
 
-// The storage event reaches a tab some time after the write, and the tab can
-// save something of its own first.
 test("a tab that saves before it hears of a change takes the change in", () => {
   const b = browser();
   const tabA = b.open();
@@ -129,7 +122,7 @@ test("a tab that saves before it hears of a change takes the change in", () => {
   assert.equal(count(b.stored(), "y"), 2);
 });
 
-test("a conversation the storage had no room for leaves the tab too, and is remembered as deleted", () => {
+test("a conversation with no room is dropped and marked deleted", () => {
   const data = new Map();
   const storage = {
     getItem: (k) => data.get(k) ?? null,

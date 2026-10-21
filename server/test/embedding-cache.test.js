@@ -65,7 +65,7 @@ test("drops cached vectors for text that is no longer indexed", async () => {
   });
 });
 
-test("reports how many chunks were sent to the provider and how many came from the file", async () => {
+test("reports chunks sent to the provider and chunks from the file", async () => {
   await withCacheFile(async (file) => {
     const lines = [];
     const embeddings = cachedEmbeddings(new WordEmbeddings(), file, "m1", { log: (line) => lines.push(line) });
@@ -108,7 +108,7 @@ test("sends at most 100 new texts in one request by default", async () => {
   });
 });
 
-test("a cache file of another shape or version is embedded again instead of read", async () => {
+test("a cache file of another shape or version is embedded again", async () => {
   await withCacheFile(async (file) => {
     await cachedEmbeddings(new WordEmbeddings(), file, "m1").embedDocuments(["one"]);
     const saved = JSON.parse(await fs.readFile(file, "utf8"));
@@ -123,7 +123,7 @@ test("a cache file of another shape or version is embedded again instead of read
   });
 });
 
-test("a write cut off part way, as by a kill, leaves the previous cache readable", async (t) => {
+test("a cut off write leaves the previous cache readable", async (t) => {
   await withCacheFile(async (file) => {
     await cachedEmbeddings(new WordEmbeddings(), file, "m1").embedDocuments(["one", "two"]);
     const write = fs.writeFile;
@@ -139,7 +139,7 @@ test("a write cut off part way, as by a kill, leaves the previous cache readable
   });
 });
 
-test("writes the file every ten batches and at the end, not after every batch", async (t) => {
+test("writes every ten batches and at the end", async (t) => {
   await withCacheFile(async (file) => {
     const writes = t.mock.method(fs, "writeFile");
     const texts = Array.from({ length: 25 }, (_, i) => `text ${i}`);
@@ -149,7 +149,7 @@ test("writes the file every ten batches and at the end, not after every batch", 
   });
 });
 
-test("flush writes the batches embedded so far while a later one is still out", async () => {
+test("flush writes finished batches while a later one is out", async () => {
   await withCacheFile(async (file) => {
     const inner = new WordEmbeddings();
     let second;
@@ -170,7 +170,7 @@ test("flush writes the batches embedded so far while a later one is still out", 
   });
 });
 
-test("a flush after indexing does not bring back vectors for text that was dropped", async () => {
+test("flush after indexing does not bring back dropped vectors", async () => {
   await withCacheFile(async (file) => {
     const cached = cachedEmbeddings(new WordEmbeddings(), file, "m1", { batchSize: 1 });
     await cached.embedDocuments(["one", "two", "three"]);
@@ -197,7 +197,7 @@ test("flush waits for the final write that is still under way", async (t) => {
   });
 });
 
-test("a cache whose vectors are a string or a number is embedded again instead of crashing", async () => {
+test("a cache with non-array vectors is embedded again", async () => {
   for (const vectors of ['"oops"', "5", "true"]) {
     await withCacheFile(async (file) => {
       await fs.writeFile(file, `{"version":1,"vectors":${vectors}}`);
@@ -208,7 +208,7 @@ test("a cache whose vectors are a string or a number is embedded again instead o
   }
 });
 
-test("a cache file that cannot be read for another reason fails loudly instead of re-embedding everything", async () => {
+test("an unreadable cache file fails loudly, no re-embedding", async () => {
   await withCacheFile(async (file) => {
     await fs.mkdir(file);
     const inner = new WordEmbeddings();

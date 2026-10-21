@@ -36,7 +36,7 @@ test("readNote returns a whole note only for an exact indexed path", async () =>
   }
 });
 
-test("readNote takes the name the model was shown, and refuses names that collide once escaped", async () => {
+test("readNote takes the shown name, refuses escaped collisions", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "notes-"));
   await writeFile(path.join(dir, 'a"b.md'), "quoted note");
   await writeFile(path.join(dir, "a_b.md"), "underscore note");
@@ -73,7 +73,7 @@ test("reloading an unchanged folder keeps the index and embeds nothing", async (
   });
 });
 
-test("reloading after an edit, an addition and a removal finds the new text and embeds only what changed", async () => {
+test("reload after edit, add and remove embeds only changes", async () => {
   await withNotesFolder({ "a.md": "alpha text", "b.md": "beta text", "c.md": "gamma text" }, async (dir, cache) => {
     const inner = new WordEmbeddings();
     const embeddings = cachedEmbeddings(inner, cache, "m1");
@@ -105,7 +105,7 @@ test("any one kind of change alone is enough to rebuild", async () => {
   });
 });
 
-test("reloading with nothing loaded yet builds the knowledge and reports every note as added", async () => {
+test("reload with nothing loaded reports every note as added", async () => {
   await withNotesFolder({ "a.md": "alpha text", "b.md": "beta text" }, async (dir) => {
     const { knowledge, changes } = await reloadKnowledge(dir, new WordEmbeddings(), null);
     assert.equal(knowledge.noteCount, 2);

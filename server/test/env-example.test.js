@@ -2,8 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 
-// cp .env.example .env is the setup step, so a setting missing from it is one
-// nobody finds. Only names are compared, never values.
 test(".env.example names every setting the server reads", async () => {
   const src = new URL("../src/", import.meta.url);
   const read = new Set(["OPENAI_API_KEY"]);

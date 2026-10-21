@@ -24,7 +24,7 @@ test("writes through the Clipboard API when it is available", async () => {
   assert.deepEqual(written, ["hello"]);
 });
 
-test("falls back to a hidden textarea when the Clipboard API is missing or refuses", async () => {
+test("falls back to a hidden textarea when the Clipboard API fails", async () => {
   for (const navigator of [{}, { clipboard: { writeText: async () => Promise.reject(new Error("denied")) } }]) {
     const document = fakeDocument(true);
     assert.equal(await copyText("hello", { navigator, document }), true);

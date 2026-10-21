@@ -1,8 +1,6 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 
-// What the server says about its setup when it starts. The key itself is
-// never printed, only whether it is there.
 export function setupLines(env) {
   const lines = [];
   if (!env.OPENAI_API_KEY) lines.push("OPENAI_API_KEY is not set, so every chat will fail. Put it in .env.");
@@ -10,17 +8,12 @@ export function setupLines(env) {
   return lines;
 }
 
-// A sentence for a port the server cannot listen on, or null for an error
-// that has no simple fix and should crash with its stack.
 export function listenFailure(err, port) {
   if (err?.code === "EADDRINUSE") return `Port ${port} is already in use. Stop the other server or set PORT in .env.`;
   if (err?.code === "EACCES") return `Port ${port} needs more rights than this user has. Set PORT in .env to a number above 1023.`;
   return null;
 }
 
-// Settings that cannot work at all, one sentence each, so a typo in .env is
-// one readable line at startup and not a stack trace from listen. An empty
-// value counts as not set.
 export function configProblems(env) {
   const problems = [];
   const port = env.PORT?.trim();
@@ -31,7 +24,6 @@ export function configProblems(env) {
   return problems;
 }
 
-// A sentence when the built web app is missing from webDir, or null.
 export async function webAppProblem(webDir) {
   try {
     await access(path.join(webDir, "index.html"));

@@ -47,7 +47,6 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [notesPoll]);
 
-  // Asked once the server answers at all, which the notes poll finds out.
   const [setup, setSetup] = useState(null);
   useEffect(() => {
     if (setup || !notesInfo) return;
@@ -58,7 +57,6 @@ export default function App() {
   useEffect(() => {
     const delay = nextSetupCheck(setup);
     if (delay === null) return;
-    // A new object even when nothing changed, so this effect runs again.
     const again = () => setSetup((current) => ({ ...current }));
     const timer = setTimeout(
       () =>
@@ -86,14 +84,10 @@ export default function App() {
     if (following.current) scrollToBottom();
   }, [messages, status]);
 
-  // The conversation is kept once a reply is complete, so a reply that is
-  // still arriving is never saved. The same array in both means nothing changed.
   useEffect(() => {
     if (status === "idle") setLibrary((lib) => (activeConversation(lib).messages === messages ? lib : storeMessages(lib, messages, Date.now())));
   }, [messages, status]);
 
-  // The other tabs' changes are taken in at once, also while a reply arrives,
-  // but the open conversation is left as it is until the reply is done.
   const busy = useRef(false);
   busy.current = status !== "idle";
   const syncOptions = () => ({ busy: busy.current, newId: newConversationId, now: Date.now() });
@@ -112,13 +106,11 @@ export default function App() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  // A newer copy of the open conversation from another tab is shown here.
   useEffect(() => {
     const active = activeConversation(library);
     if (!busy.current && active.messages !== messages) setMessages(active.messages);
   }, [library]);
 
-  // Escape stops a reply wherever the focus is, also on the Stop button or a link.
   useEffect(() => {
     if (status !== "loading") return;
     const onKey = (e) => {
@@ -166,8 +158,6 @@ export default function App() {
     }
   }
 
-  // Moves to another saved conversation. The reply that was still arriving
-  // belongs to the one being left, so its handlers are ignored from here on.
   function showConversation(next) {
     conversation.current += 1;
     controller.current?.abort();
@@ -254,8 +244,7 @@ export default function App() {
                 setMessages([]);
                 setError(null);
                 setStatus("idle");
-                // The button goes away with the conversation, which would
-                // leave the focus nowhere.
+                // the button goes away with the conversation, so focus has to move
                 input.current?.focus();
               }}
             >

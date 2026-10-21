@@ -4,8 +4,6 @@ import { EventEmitter } from "node:events";
 import http from "node:http";
 import { shutdownOnSignal } from "../src/shutdown.js";
 
-// server.arrived resolves once a request reaches the handler, so a test sends
-// its signal while that request is really in flight and not still connecting.
 async function listen(handler) {
   let arrived;
   const server = http.createServer((req, res) => {
@@ -56,7 +54,7 @@ test("stops accepting new connections as soon as the signal arrives", { timeout:
   await assert.rejects(fetch(`http://localhost:${port}/`));
 });
 
-test("gives up on a request that never ends after the grace period and exits with 1", { timeout: 5000 }, async () => {
+test("gives up on a hung request after grace and exits 1", { timeout: 5000 }, async () => {
   const server = await listen((_req, res) => {
     res.writeHead(200);
     res.write("start");
@@ -87,7 +85,7 @@ test("a second signal exits at once", async () => {
   server.closeAllConnections();
 });
 
-test("closes the open connections before exiting, since nothing runs after exit", { timeout: 5000 }, async () => {
+test("closes open connections before exiting", { timeout: 5000 }, async () => {
   const server = await listen((_req, res) => {
     res.writeHead(200);
     res.write("start");
@@ -104,7 +102,7 @@ test("closes the open connections before exiting, since nothing runs after exit"
   assert.deepEqual(order, ["close", "exit"]);
 });
 
-test("waits for beforeExit before exiting, and still exits after the grace time if it hangs", { timeout: 5000 }, async () => {
+test("waits for beforeExit, exits after grace if it hangs", { timeout: 5000 }, async () => {
   const saved = [];
   const server = await listen((_req, res) => res.end("ok"));
   const proc = new EventEmitter();
@@ -120,7 +118,6 @@ test("waits for beforeExit before exiting, and still exits after the grace time 
   const other = await listen((_req, res) => res.end("ok"));
   const proc2 = new EventEmitter();
   const second = exits();
-  // The interval stands for a write that never ends and keeps the process up.
   let busy;
   shutdownOnSignal(other, { proc: proc2, exit: second.exit, graceMs: 200, log: () => {}, beforeExit: () => new Promise(() => (busy = setInterval(() => {}, 50))) });
   proc2.emit("SIGTERM");

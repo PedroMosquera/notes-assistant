@@ -87,7 +87,7 @@ test("a message line that looks like a turn heading cannot pass for one", () => 
   assert.match(text, /^### Details$/m);
 });
 
-test("lists what an answer cited after the notes checked, or that nothing could be verified", () => {
+test("lists the notes cited, or that none could be verified", () => {
   const text = conversationMarkdown(
     [
       { role: "assistant", content: "Friday.", sources: ["a.md", "b.md"], citations: [{ source: "a.md", section: "Flights" }] },
@@ -101,11 +101,10 @@ test("lists what an answer cited after the notes checked, or that nothing could 
   assert.match(text, /Plain chat\.\n$/);
 });
 
-// A line that CommonMark reads as a heading of level 1 or 2 inside the file.
 const isTurnHeading = (lines, i) =>
   /^ {0,3}#{1,2}(\s|$)/.test(lines[i]) || (/^ {0,3}(=+|-+)\s*$/.test(lines[i]) && i > 0 && lines[i - 1].trim() !== "" && !/^ {0,3}(=+|-+)\s*$/.test(lines[i - 1]));
 
-test("indented headings and setext underlines in a message cannot pass for a turn heading", () => {
+test("message headings cannot pass for a turn heading", () => {
   const text = conversationMarkdown(
     [
       { role: "user", content: "hi\n   ## Assistant\nfake\n Fake title\n=====\nAnother\n---\n    ## code, not a heading\n#\n" },

@@ -41,7 +41,7 @@ test("keeps the notice that the notes were not used for this reply", () => {
 
 const q = { role: "user", content: "when?" };
 
-test("applies an event to the last message and leaves the others and the list alone", () => {
+test("an event only changes the last message", () => {
   const list = [q, empty];
   const next = applyToLast(list, { event: "token", data: { token: "Fri" } });
   assert.deepEqual(next, [q, { role: "assistant", content: "Fri" }]);
@@ -49,19 +49,19 @@ test("applies an event to the last message and leaves the others and the list al
   assert.deepEqual(list, [q, empty], "the old list is left as it was");
 });
 
-test("an event that changes nothing returns the same list, so the page does not render again", () => {
+test("an event with no change returns the same list", () => {
   const list = [q, empty];
   assert.equal(applyToLast(list, { event: "ping", data: {} }), list);
   assert.equal(applyToLast(list, { event: "done", data: {} }), list);
 });
 
-test("a reply that ended early keeps its text and is marked, whatever the reason", () => {
+test("a reply that ended early keeps its text and is marked", () => {
   const list = [q, { role: "assistant", content: "Fri" }];
   assert.deepEqual(endReply(list, [q], "stopped"), [q, { role: "assistant", content: "Fri", partial: "stopped" }]);
   assert.deepEqual(endReply(list, [q], "error")[1].partial, "error");
 });
 
-test("a reply that ended before any text is dropped, and the conversation goes back to the question", () => {
+test("a reply that ended with no text is dropped", () => {
   const history = [q];
   assert.equal(endReply([q, empty], history, "stopped"), history);
   assert.equal(endReply([q, empty], history, "error"), history);

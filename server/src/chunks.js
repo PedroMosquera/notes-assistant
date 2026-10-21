@@ -1,14 +1,10 @@
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 
-// The markdown separators try to cut at headings before paragraphs, so a
-// heading does not end up alone at the end of the previous chunk.
 const splitter = RecursiveCharacterTextSplitter.fromLanguage("markdown", {
   chunkSize: 800,
   chunkOverlap: 100,
 });
 
-// Headings with their offset in the text, skipping fenced code where a line
-// starting with # is a comment.
 function findHeadings(text) {
   const headings = [];
   let fenced = false;
@@ -32,9 +28,6 @@ function headingPathAt(headings, offset) {
   return path.filter(Boolean).join(" > ");
 }
 
-// Turns [{ source, text }] notes into langchain Documents whose metadata keeps
-// the note they came from and, when there is one, the heading path of the
-// chunk's first line.
 export async function chunkNotes(notes) {
   const docs = [];
   for (const { source, text } of notes) {

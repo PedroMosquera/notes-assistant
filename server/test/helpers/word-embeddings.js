@@ -9,9 +9,6 @@ function hash(word) {
   return Math.abs(h) % DIMENSIONS;
 }
 
-// Deterministic stand-in for OpenAI embeddings: a normalized bag of hashed
-// words without stopwords. Texts that share words land close together, which is enough to test
-// retrieval order without a network call.
 export class WordEmbeddings {
   constructor() {
     this.calls = [];

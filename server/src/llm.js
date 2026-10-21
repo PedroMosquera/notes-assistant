@@ -9,17 +9,11 @@ import { ANSWER_FORMAT, parseAnswer, partialAnswer } from "./answer.js";
 import { buildSystemPrompt } from "./prompt.js";
 import { READ_NOTE, readNoteCall } from "./tools.js";
 
-// Without a limit, a provider that never answers holds the browser's request
-// open until the user gives up. The limit is for the whole request, tool
-// rounds included.
 const REQUEST_TIMEOUT_MS = 60_000;
 
 export const CHAT_MODEL = "gpt-4o-mini-2024-07-18";
 export const MAX_REPLY_TOKENS = 512;
 
-// Each call sends a note of up to 6000 characters back to the model and each
-// round is another billed request. A call over a cap still gets an answer,
-// because the API refuses a follow-up with a tool call left unanswered.
 const MAX_TOOL_ROUNDS = 3;
 const MAX_CALLS_PER_REPLY = 3;
 const MAX_CALLS_PER_REQUEST = 5;
@@ -35,9 +29,6 @@ function toChatMessages(messages, notes, tools) {
   ];
 }
 
-// langchain builds the request's tool calls from tool_calls and has no form
-// for arguments that are not JSON. Such a call goes back with empty arguments,
-// since the API refuses a tool result whose call is missing.
 function echoCall({ id, function: fn }) {
   let args;
   try {
@@ -48,11 +39,6 @@ function echoCall({ id, function: fn }) {
   return { id, name: fn.name, args, type: "tool_call" };
 }
 
-// Streams the answer through onToken and resolves to { cut }, true when the
-// answer stopped at the maxTokens limit rather than where the model ended it.
-// With notes the model answers in the JSON answer format, only its answer text
-// is streamed, and the result also has the model's citations, unchecked.
-// onUsage gets the billed { input, output } tokens of each request it makes.
 export async function streamModel(messages, onToken, { signal: caller, timeout = REQUEST_TIMEOUT_MS, ...options } = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -74,18 +60,15 @@ export async function streamModel(messages, onToken, { signal: caller, timeout =
   }
 }
 
-// maxRetries is 0 because langchain retries every error, 401 included, with
-// backoff that keeps a bad key spinning for about a minute.
 async function runConversation(messages, onToken, { notes, readNote, onRead, onUsage, requestId, configuration, signal }) {
   const tag = requestId ? [`id=${requestId}`] : [];
   const chat = new ChatOpenAI({
     modelName: CHAT_MODEL,
     temperature: 0.2,
     maxTokens: MAX_REPLY_TOKENS,
+    // langchain retries even a 401 with backoff for about a minute
     maxRetries: 0,
     configuration,
-    // A refusal of the JSON answer comes in the delta's refusal field, which
-    // langchain passes on only in the raw response.
     __includeRawResponse: true,
   });
   const structured = notes?.length > 0;
@@ -97,8 +80,6 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
   let wroteBefore = false;
   for (;;) {
     const offer = roundsLeft > 0 && executed < MAX_CALLS_PER_REQUEST;
-    // Tokens are read from the stream rather than a callback handler, which
-    // langchain runs in the background when LANGCHAIN_CALLBACKS_BACKGROUND is set.
     const stream = await chat.stream(conversation, {
       signal,
       ...(structured && { response_format: ANSWER_FORMAT }),
@@ -114,7 +95,6 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
       const text = refusal || (structured ? partialAnswer(reply.content).slice(shown.length) : chunk.content);
       if (!text) continue;
       shown += text;
-      // Text the model wrote before a tool call is already on screen.
       const separator = tokens === 0 && wroteBefore ? "\n\n" : "";
       tokens += 1;
       await onToken(separator + text);
@@ -123,9 +103,6 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     if (usage) onUsage?.({ input: usage.input_tokens, output: usage.output_tokens });
     const calls = offer ? reply?.additional_kwargs.tool_calls ?? [] : [];
     if (calls.length === 0) {
-      // The reader above follows the first "answer" key it meets and only
-      // plain spelling, while JSON.parse takes the last and decodes escapes.
-      // What is shown must be the answer the citations belong to.
       const parsed = structured ? parseAnswer(reply.content).answer : "";
       if (parsed && parsed !== shown) {
         if (!parsed.startsWith(shown)) throw new Error("The model's answer could not be read.");
@@ -133,8 +110,6 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
         tokens += 1;
         await onToken(separator + parsed.slice(shown.length));
       }
-      // An empty answer, or only words before a tool call, would otherwise
-      // end with done and nothing that answers the question.
       if (tokens === 0) throw new Error("The model returned no text.");
       const cut = reply.response_metadata?.finish_reason === "length";
       return structured ? { cut, citations: parseAnswer(reply.content).citations } : { cut };
@@ -143,8 +118,6 @@ async function runConversation(messages, onToken, { notes, readNote, onRead, onU
     roundsLeft -= 1;
     signal?.throwIfAborted();
     if (calls.some((call) => call.function?.name !== READ_NOTE.name)) {
-      // The name is the model's invention, and the API rejects an assistant
-      // message whose tool name is not valid, so the calls are not echoed back.
       console.error("tool call refused: unknown tool", ...tag);
       conversation.push(new SystemMessage("That tool does not exist. Answer from the notes you have."));
       roundsLeft = 0;

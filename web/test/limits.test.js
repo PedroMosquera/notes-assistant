@@ -21,7 +21,7 @@ test("says the conversation is full when the next message cannot be sent", () =>
   assert.match(limitNotice(thread(5, "a".repeat(2000)), "a".repeat(1999)), /almost at its limit/);
 });
 
-test("the limits are the server's: 20 messages, 2000 characters each, 12000 in total", () => {
+test("limits match the server: 20 messages, 2000 each, 12000 total", () => {
   assert.equal(withinServerLimits(thread(20, "hi")), true);
   assert.equal(withinServerLimits(thread(21, "hi")), false);
   assert.equal(withinServerLimits(thread(6, "a".repeat(2000))), true);
@@ -29,7 +29,7 @@ test("the limits are the server's: 20 messages, 2000 characters each, 12000 in t
   assert.equal(withinServerLimits(thread(7, "a".repeat(1800))), false);
 });
 
-test("an earlier reply may be up to 4000 characters, a question only 2000, as on the server", () => {
+test("a reply may be 4000 characters, a question 2000", () => {
   const reply = (n) => [{ role: "user", content: "q" }, { role: "assistant", content: "a".repeat(n) }, { role: "user", content: "and?" }];
   assert.equal(withinServerLimits(reply(4000)), true);
   assert.equal(withinServerLimits(reply(4001)), false);

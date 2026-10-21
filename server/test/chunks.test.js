@@ -24,7 +24,7 @@ test("keeps a short note as one chunk and keeps notes apart", async () => {
   );
 });
 
-test("a heading stays with the text under it instead of ending the previous chunk", async () => {
+test("a heading stays with the text under it", async () => {
   const body = (word) => `${word} `.repeat(100).trim();
   const text = `# Bread\n\n## Starter\n\n${body("feed")}\n\n## Baking\n\n${body("bake")}`;
   const docs = await chunkNotes([{ source: "bread.md", text }]);
@@ -52,7 +52,7 @@ test("each chunk records the path of headings it sits under", async () => {
   assert.equal(headingOf("bake"), "Bread > Baking");
 });
 
-test("a chunk before any heading has no heading, and code comments are not headings", async () => {
+test("no heading before the first one, code comments are not headings", async () => {
   const text = "Intro line.\n\n```sh\n# not a heading\n```\n\n## Real\n\n" + "body ".repeat(160).trim();
   const docs = await chunkNotes([{ source: "n.md", text }]);
   assert.equal(docs[0].metadata.heading, undefined);
@@ -60,7 +60,7 @@ test("a chunk before any heading has no heading, and code comments are not headi
   assert.ok(docs.some((d) => d.metadata.heading === "Real"));
 });
 
-test("identical text under two headings gets each heading, not the first one's", async () => {
+test("identical text under two headings keeps each heading", async () => {
   const p1 = "alpha ".repeat(100).trim();
   const p2 = "omega ".repeat(100).trim();
   const text = `# Notes\n\n## First\n\n${p1}\n\n${p2}\n\n## Second\n\n${p1}\n\n${p2}`;
@@ -69,7 +69,7 @@ test("identical text under two headings gets each heading, not the first one's",
   assert.deepEqual(withP2.map((d) => d.metadata.heading), ["Notes > First", "Notes > Second"]);
 });
 
-test("a long paragraph is split with an overlap so a sentence at the cut is in both chunks", async () => {
+test("a long paragraph is split with overlap at the cut", async () => {
   const words = Array.from({ length: 300 }, (_, i) => `w${i}`);
   const docs = await chunkNotes([{ source: "n.md", text: words.join(" ") }]);
   assert.ok(docs.length > 1);

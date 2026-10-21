@@ -38,11 +38,11 @@ function checkPalette(palette, label, minimum = 4.5) {
   }
 }
 
-test("the light palette keeps text readable on every background it is used on", () => {
+test("the light palette keeps text readable", () => {
   checkPalette(tokens(css.slice(css.indexOf(":root"), css.indexOf("}"))), "light");
 });
 
-test("a dark palette for prefers-color-scheme keeps the same names and stays readable", () => {
+test("the dark palette has the same names and stays readable", () => {
   const start = css.indexOf("@media (prefers-color-scheme: dark)");
   assert.ok(start !== -1, "no dark color scheme block");
   const light = tokens(css.slice(css.indexOf(":root"), css.indexOf("}")));
@@ -57,7 +57,7 @@ function block(header) {
   return tokens(css.slice(start, css.indexOf("\n}\n", start)));
 }
 
-test("a more contrast setting gives light and dark palettes that reach 7 to 1 on every pair", () => {
+test("more contrast reaches 7 to 1 in light and dark", () => {
   const light = block("@media (prefers-contrast: more) {");
   const dark = block("@media (prefers-contrast: more) and (prefers-color-scheme: dark) {");
   checkPalette(light, "contrast light", 7);
@@ -67,7 +67,7 @@ test("a more contrast setting gives light and dark palettes that reach 7 to 1 on
   assert.ok(contrast(dark.border, dark.bg) >= 7, "dark borders stand out too");
 });
 
-test("in forced colors the messages keep an outline, since their backgrounds are replaced", () => {
+test("messages keep an outline in forced colors", () => {
   const start = css.indexOf("@media (forced-colors: active)");
   assert.ok(start !== -1);
   assert.match(css.slice(start, css.indexOf("\n}\n", start)), /\.message[^}]*border:\s*1px solid CanvasText/);

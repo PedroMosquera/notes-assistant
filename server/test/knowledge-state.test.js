@@ -14,7 +14,7 @@ test("is indexing while the load runs, then ready with the knowledge", async () 
   assert.equal(notes.knowledge, knowledge);
 });
 
-test("a failed load is failed, keeps no knowledge and logs only the error type", async (t) => {
+test("a failed load is failed and logs only the error type", async (t) => {
   const logged = t.mock.method(console, "error", () => {});
   const err = new Error("Incorrect API key provided: sk-secret-123");
   err.status = 401;
@@ -79,7 +79,7 @@ test("refreshing swaps in the new knowledge and reports the changes", async () =
   assert.equal(notes.refreshing, false);
 });
 
-test("the old knowledge keeps answering while a refresh runs, and a second refresh is refused", async () => {
+test("old knowledge keeps answering during a refresh", async () => {
   const old = { noteCount: 1 };
   const notes = readyNotes(old);
   let finish;
@@ -93,7 +93,7 @@ test("the old knowledge keeps answering while a refresh runs, and a second refre
   assert.equal(notes.refreshing, false);
 });
 
-test("a refresh that fails keeps the old knowledge and logs only the error type", async (t) => {
+test("a failed refresh keeps the old knowledge, logs the type", async (t) => {
   const logged = t.mock.method(console, "error", () => {});
   const old = { noteCount: 1 };
   const notes = readyNotes(old);
@@ -108,7 +108,7 @@ test("a refresh that fails keeps the old knowledge and logs only the error type"
   assert.match(line, /401/);
 });
 
-test("a refresh of notes that failed to load tries again, and is refused while indexing or with no notes folder", async (t) => {
+test("a refresh of never loaded notes tries again", async (t) => {
   t.mock.method(console, "error", () => {});
   const failed = indexInBackground(() => Promise.reject(new Error("x")));
   await failed.settled;

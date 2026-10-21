@@ -1,6 +1,3 @@
-// One real chat request through the server's own code, to check the key, the
-// model and the stream by hand. It is billed, so it runs only with --yes, and
-// no test runs it.
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { costInDollars, smokeFailure, smokeRefusal } from "../src/smoke.js";
@@ -15,7 +12,6 @@ if (refusal) {
 const { CHAT_MODEL, MAX_REPLY_TOKENS, streamModel } = await import("../src/llm.js");
 const { buildSystemPrompt } = await import("../src/prompt.js");
 const question = "Reply with the single word ok.";
-// About four characters a token in English; three keeps the estimate high.
 const input = Math.ceil((buildSystemPrompt().length + question.length) / 3);
 console.log(`model ${CHAT_MODEL}, about ${input} input tokens and at most ${MAX_REPLY_TOKENS} output: at most $${costInDollars({ input, output: MAX_REPLY_TOKENS }).toFixed(4)}`);
 

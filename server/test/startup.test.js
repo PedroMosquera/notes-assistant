@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { configProblems, listenFailure, setupLines, webAppProblem } from "../src/startup.js";
 
-test("says at startup when the key is missing, before the first chat fails on it", () => {
+test("says at startup when the key is missing", () => {
   assert.match(setupLines({ NOTES_DIR: "notes" }).join("\n"), /OPENAI_API_KEY is not set/);
   assert.doesNotMatch(setupLines({ OPENAI_API_KEY: "sk-x", NOTES_DIR: "notes" }).join("\n"), /OPENAI_API_KEY/);
 });
@@ -16,7 +16,7 @@ test("says whether the notes are used and never prints the key", () => {
   assert.doesNotMatch(setupLines({ OPENAI_API_KEY: "sk-secret", NOTES_DIR: "x" }).join("\n"), /sk-secret/);
 });
 
-test("says what to do when the port cannot be used, and leaves other errors alone", () => {
+test("says what to do when the port is unusable", () => {
   assert.match(listenFailure({ code: "EADDRINUSE" }, 3001), /port 3001 is already in use.*set PORT/i);
   assert.match(listenFailure({ code: "EACCES" }, 80), /port 80.*set PORT/i);
   assert.equal(listenFailure({ code: "EMFILE" }, 3001), null);
@@ -28,7 +28,7 @@ test("accepts a setup with no PORT, a usable PORT and a notes folder", () => {
   assert.deepEqual(configProblems({ NOTES_DIR: "notes" }), []);
 });
 
-test("names a PORT that is not a whole number from 1 to 65535, without echoing a long value", () => {
+test("names a PORT outside 1 to 65535 without echoing it", () => {
   for (const port of ["abc", "0", "65536", "-1", "30.5", "3001x", "0x1F", "1e3"]) {
     const [problem, ...more] = configProblems({ PORT: port });
     assert.match(problem, /^PORT must be a whole number from 1 to 65535, not /, port);

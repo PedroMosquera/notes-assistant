@@ -38,7 +38,6 @@ async function withServer(stream, fn, search, noteCount = 3, readNote) {
 }
 
 const user = (content) => ({ role: "user", content });
-// The request id differs on every run, so tests that compare whole lines drop it.
 const withoutId = (line) => line.replace(/ id=\w+$/, "");
 const reply = (text) => async (_messages, onToken) => onToken(text);
 
@@ -131,8 +130,6 @@ test("enforces limits on message count, message length and total length", async 
   assert.equal(calls, 1);
 });
 
-// A reply can be 512 tokens, which is often more than 2000 characters, and the
-// conversation must still go on after it.
 test("an earlier reply may be up to 4000 characters, a question only 2000", async () => {
   let calls = 0;
   await withServer(
@@ -166,7 +163,7 @@ test("concurrent conversations do not see each other's tokens", async () => {
   );
 });
 
-test("a failure before any token sends an error event and does not leak the provider message", async () => {
+test("a failure before any token sends an error, no provider text", async () => {
   await withServer(
     async () => {
       throw new Error("Incorrect API key provided: sk-secret-123");
@@ -181,7 +178,7 @@ test("a failure before any token sends an error event and does not leak the prov
   );
 });
 
-test("a failure after some tokens keeps them, sends an error event and no done event", async () => {
+test("a failure after some tokens keeps them and sends no done", async () => {
   await withServer(
     async (_m, onToken) => {
       await onToken("par");
@@ -214,7 +211,7 @@ test("logs the error type and status of a provider failure, not its message", as
   assert.match(line, /401/);
 });
 
-test("searches the notes with the question and sends the sources before the tokens", async () => {
+test("searches the notes and sends sources before tokens", async () => {
   const searched = [];
   const hits = [
     { source: "lisbon-trip.md", text: "Flights: out on Friday 12 May." },
@@ -244,7 +241,7 @@ test("searches the notes with the question and sends the sources before the toke
   assert.deepEqual(given, hits);
 });
 
-test("without a search function it streams plain chat and sends no sources event", async () => {
+test("without a search function it streams plain chat", async () => {
   await withServer(reply("hi"), async (post) => {
     const res = await post({ messages: [user("hello")] });
     assert.deepEqual(res.events.map((e) => e.event), ["token", "done"]);
@@ -270,7 +267,7 @@ test("a failing search degrades to plain chat instead of failing the request", a
   assert.deepEqual(given, []);
 });
 
-test("searches with the last two user messages so a follow-up keeps its topic", async () => {
+test("searches with the last two user messages", async () => {
   const searched = [];
   await withServer(
     reply("x"),
@@ -304,7 +301,7 @@ test("reports how many notes are loaded, or zero without a notes folder", async 
   });
 });
 
-test("hands the model call the knowledge's readNote so it can read a whole note", async () => {
+test("hands the model call the knowledge's readNote", async () => {
   const readNote = () => "whole note";
   let given;
   await withServer(
@@ -334,7 +331,7 @@ test("without notes there is no readNote to hand over", async () => {
   assert.equal(given, undefined);
 });
 
-test("sends a reading event when the model reads a note, between sources and tokens", async () => {
+test("sends a reading event between sources and tokens", async () => {
   await withServer(
     async (_m, onToken, options) => {
       await options.onRead("lisbon-trip.md");
@@ -353,7 +350,7 @@ test("sends a reading event when the model reads a note, between sources and tok
   );
 });
 
-test("tells the browser which kind of failure it was without the provider's text", async (t) => {
+test("tells the browser the failure kind without provider text", async (t) => {
   t.mock.method(console, "error", () => {});
   const failWith = (status) => async () => {
     throw Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { status });
@@ -480,7 +477,7 @@ test("reports a failed load or no notes folder with a zero count", async () => {
   }
 });
 
-test("logs one line per request with method, path, status and time, never the body or query", async () => {
+test("logs one line per request, never the body or query", async () => {
   const lines = [];
   const server = createApp({
     stream: reply("secret answer"),
@@ -508,7 +505,7 @@ test("logs one line per request with method, path, status and time, never the bo
   assert.ok(!lines.join("\n").match(/abc123|private|secret/));
 });
 
-test("a search that never answers is given up on and the chat goes on without notes", { timeout: 5000 }, async (t) => {
+test("a hung search is given up on and chat goes on without notes", { timeout: 5000 }, async (t) => {
   t.mock.method(console, "error", () => {});
   let given;
   const knowledge = { noteCount: 2, search: () => new Promise(() => {}) };
@@ -534,7 +531,7 @@ test("a search that never answers is given up on and the chat goes on without no
   }
 });
 
-test("answers only requests addressed to localhost, so a rebound domain cannot spend the key", async () => {
+test("answers only requests addressed to localhost", async () => {
   let calls = 0;
   const server = createApp({ stream: async () => void (calls += 1) }).listen(0);
   const port = server.address().port;
@@ -564,7 +561,7 @@ test("answers only requests addressed to localhost, so a rebound domain cannot s
   }
 });
 
-test("refuses a request a web page of another origin sent, whatever the method", async () => {
+test("refuses a request from a page of another origin", async () => {
   let calls = 0;
   const server = createApp({ stream: async () => void (calls += 1) }).listen(0);
   const port = server.address().port;
@@ -594,13 +591,12 @@ test("refuses a request a web page of another origin sent, whatever the method",
   }
 });
 
-test("makes no model call for a browser that left while the notes were searched, and logs it as aborted", { timeout: 5000 }, async () => {
+test("no model call for a browser that left, logged as aborted", { timeout: 5000 }, async () => {
   let streamed = 0;
   let entered;
   const searching = new Promise((r) => (entered = r));
   let socketClosed;
   const closed = new Promise((r) => (socketClosed = r));
-  // The search ends only once the server has seen the browser go.
   const knowledge = {
     noteCount: 1,
     search: async () => {
@@ -637,7 +633,7 @@ test("makes no model call for a browser that left while the notes were searched,
   }
 });
 
-test("tags the request line, the chat line and the response with one id per request", async () => {
+test("tags request, chat and response lines with one id", async () => {
   const lines = [];
   const server = createApp({ stream: reply("ok"), log: (line) => lines.push(line) }).listen(0);
   const ids = [];
@@ -662,7 +658,7 @@ test("tags the request line, the chat line and the response with one id per requ
   }
 });
 
-test("logs the outcome of each chat as counts, billed tokens and a code, never text", async (t) => {
+test("logs each chat outcome as counts, tokens and a code", async (t) => {
   t.mock.method(console, "error", () => {});
   const lines = [];
   const stream = async (messages, onToken, options) => {
@@ -744,7 +740,7 @@ test("ends with done that says when the reply was cut at the length limit", asyn
   );
 });
 
-test("logs why a notes search failed as a failure code, never the provider's text", async (t) => {
+test("logs a failed notes search as a code, never provider text", async (t) => {
   const logged = t.mock.method(console, "error", () => {});
   const failures = [
     Object.assign(new Error("Incorrect API key provided: sk-secret-123"), { status: 401 }),
@@ -774,7 +770,7 @@ test("logs a notes search that took too long as unavailable", { timeout: 5000 },
   assert.deepEqual(logged.mock.calls.map((c) => withoutId(c.arguments.join(" "))), ["notes search failed: unavailable"]);
 });
 
-test("refuses chat requests over the limit with 429, a wait in Retry-After and no model call", async () => {
+test("over the limit gives 429, Retry-After and no model call", async () => {
   let calls = 0;
   const limiter = createLimiter({ limit: 2, windowMs: 60_000 });
   const server = createApp({ stream: async (_m, onToken) => (calls += 1, onToken("ok")), limiter }).listen(0);
@@ -823,7 +819,7 @@ test("rounds the wait up to whole seconds, so it is never zero", async () => {
   }
 });
 
-test("sends only the citations of notes the model was given, before done, and drops invented ones", async () => {
+test("sends only citations of given notes, before done", async () => {
   await withServer(
     async (_messages, onToken, { onRead }) => {
       await onRead("b.md");
@@ -935,7 +931,7 @@ test("POST /api/reindex reloads the notes and answers with what changed", async 
   });
 });
 
-test("reindexing says when it cannot run: no notes folder, one already running, or the reload failed", async (t) => {
+test("reindexing says why it cannot run", async (t) => {
   t.mock.method(console, "error", () => {});
   await withReindex({ notes: readyNotes(null), reload: async () => assert.fail("must not run") }, async (call) => {
     assert.deepEqual((await call()).body.code, "notes_off");
@@ -954,10 +950,7 @@ test("reindexing says when it cannot run: no notes folder, one already running, 
   });
 });
 
-// A page on another localhost port passes the Origin check, and a POST with no
-// body or a form type is sent without asking first. A JSON request from it
-// needs a preflight, which this server never answers with CORS headers.
-test("reindexing needs a JSON request, so another page cannot start a billed reindex", async () => {
+test("reindexing needs a JSON request", async () => {
   const calls = [];
   const counted = [];
   const limiter = () => (counted.push(1), { ok: true });
@@ -998,7 +991,7 @@ test("GET /api/notes says whether the notes are being read again", async () => {
   });
 });
 
-test("every answer carries headers that stop sniffing, loading and caching, and no framework banner", async () => {
+test("every answer carries hardening headers, no framework banner", async () => {
   await withServer(reply("hi"), async (post) => {
     const chat = await fetch(post.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [user("hi")] }) });
     await chat.text();
@@ -1049,7 +1042,7 @@ test("every refused request carries a stable code next to its text", async () =>
   }
 });
 
-test("an unexpected failure answers 500 with the code server_error and no detail", async (t) => {
+test("an unexpected failure answers 500 server_error, no detail", async (t) => {
   t.mock.method(console, "error", () => {});
   const server = createApp({ stream: reply("ok"), notes: { get state() { throw new Error("secret detail"); } } }).listen(0);
   try {
@@ -1062,7 +1055,7 @@ test("an unexpected failure answers 500 with the code server_error and no detail
   }
 });
 
-test("tells the page when the notes could not be searched, before the reply, which then comes without notes", async (t) => {
+test("tells the page when notes could not be searched", async (t) => {
   t.mock.method(console, "error", () => {});
   const given = [];
   await withServer(
@@ -1083,7 +1076,7 @@ test("tells the page when the notes could not be searched, before the reply, whi
   );
 });
 
-test("a search that times out gives the same notice, and no notice is sent when the search worked or there are no notes", async (t) => {
+test("a search timeout gives the same notice, a good search none", async (t) => {
   t.mock.method(console, "error", () => {});
   const server = createApp({ stream: reply("ok"), knowledge: { noteCount: 1, search: () => new Promise(() => {}) }, searchTimeoutMs: 30 }).listen(0);
   try {

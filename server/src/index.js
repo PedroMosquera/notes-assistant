@@ -17,8 +17,6 @@ const { cachedEmbeddings } = await import("./embedding-cache.js");
 const { configProblems, listenFailure, setupLines, webAppProblem } = await import("./startup.js");
 
 const SEARCH_TIMEOUT_MS = 15_000;
-// With --web the server also serves the built web app, so one process and
-// one port are all it takes.
 const webDir = process.argv.includes("--web") ? path.join(root, "web", "dist") : undefined;
 
 const problems = [...configProblems(process.env), ...(webDir ? [await webAppProblem(webDir)].filter(Boolean) : [])];
@@ -30,7 +28,6 @@ for (const line of setupLines(process.env)) console.log(line);
 
 let embeddings = null;
 const notesDir = process.env.NOTES_DIR && path.resolve(root, process.env.NOTES_DIR);
-// Without a key this throws, which fails the notes and not the server.
 const getEmbeddings = async () => {
   if (!embeddings) {
     const cacheDir = path.join(root, ".cache");
@@ -62,5 +59,4 @@ const server = await listenLocal(createHttpServer(app), port).catch((err) => {
   process.exit(1);
 });
 console.log(webDir ? `open http://localhost:${port} in a browser` : `server listening on http://127.0.0.1:${port}`);
-// Embeddings paid for while indexing would otherwise be lost on Ctrl+C.
 shutdownOnSignal(server, { beforeExit: () => embeddings?.flush() });

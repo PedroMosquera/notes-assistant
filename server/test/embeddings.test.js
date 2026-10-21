@@ -21,7 +21,7 @@ test("a question is embedded with one request, never retried", { timeout: 10_000
   assert.equal(requests, 1);
 });
 
-test("a question whose embedding does not arrive is given up within the search time", { timeout: 10_000 }, async () => {
+test("a question embedding that never arrives is given up", { timeout: 10_000 }, async () => {
   await withFakeOpenAI(
     () => {},
     async (configuration) => {
@@ -50,7 +50,7 @@ test("embeds notes and questions with text-embedding-3-small", async () => {
   assert.deepEqual(models, ["text-embedding-3-small", "text-embedding-3-small"]);
 });
 
-test("notes are embedded again after a failed request, since indexing can wait", { timeout: 10_000 }, async () => {
+test("notes are embedded again after a failed request", { timeout: 10_000 }, async () => {
   let requests = 0;
   await withFakeOpenAI(
     (body, res) => {

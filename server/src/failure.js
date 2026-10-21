@@ -17,12 +17,8 @@ const MESSAGES = {
 };
 
 function codeFor(err) {
-  // The openai SDK puts the status on the error and a system error code such
-  // as ECONNREFUSED on its cause.
   const status = err?.status;
   const code = err?.code ?? err?.cause?.code;
-  // langchain replaces the provider's insufficient_quota error with one of its
-  // own that keeps only the name, so the 429 status is gone.
   if (err?.name === "InsufficientQuotaError") return "quota";
   if (status === 401 || status === 403) return "auth";
   if (status === 429) return "rate_limit";
@@ -30,8 +26,6 @@ function codeFor(err) {
   return "unknown";
 }
 
-// The provider's own message can quote the key or the request, so only a code
-// and a fixed sentence ever leave the server.
 export function describeFailure(err) {
   const code = codeFor(err);
   return { code, error: MESSAGES[code] };

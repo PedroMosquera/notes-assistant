@@ -6,7 +6,6 @@ import http from "node:http";
 import path from "node:path";
 import { createApp } from "../src/app.js";
 
-// A built web app as vite build leaves it: index.html and hashed assets.
 async function builtWeb() {
   const dir = await mkdtemp(path.join(tmpdir(), "web-"));
   await mkdir(path.join(dir, "assets"));
@@ -50,9 +49,7 @@ test("without a web app the server answers no page", async () => {
 
 const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-// The page talks to its own origin only, and has no inline script or style,
-// so injected markup cannot run.
-test("the page has a strict content security policy and is checked again on each load", async () => {
+test("the page has a strict CSP and is checked on each load", async () => {
   const webDir = await builtWeb();
   await withApp({ webDir }, async (get) => {
     const page = await get("/");
@@ -67,7 +64,7 @@ test("the page has a strict content security policy and is checked again on each
   });
 });
 
-test("hashed assets may be kept by the browser for good, since a change gets a new name", async () => {
+test("hashed assets can be cached for good", async () => {
   const webDir = await builtWeb();
   await writeFile(path.join(webDir, "robots.txt"), "User-agent: *");
   await writeFile(path.join(webDir, "assets-list.txt"), "not hashed");
@@ -83,7 +80,7 @@ test("hashed assets may be kept by the browser for good, since a change gets a n
   });
 });
 
-test("API paths are never answered from the web folder, and an unknown one is a JSON 404", async () => {
+test("API paths never come from the web folder, unknown is a JSON 404", async () => {
   const webDir = await builtWeb();
   await mkdir(path.join(webDir, "api"));
   await writeFile(path.join(webDir, "api", "notes"), "a file, not the API");
@@ -101,7 +98,6 @@ test("API paths are never answered from the web folder, and an unknown one is a 
   });
 });
 
-// fetch would clean up ".." before sending, so these go out as written.
 const rawGet = (port, p) =>
   new Promise((resolve, reject) => {
     http.get({ port, path: p, headers: { Host: "localhost" } }, (res) => {
@@ -131,9 +127,7 @@ test("no path reaches a file outside the web folder or a hidden file in it", asy
   }
 });
 
-// The page shows a first-run hint from this. It is only ever a yes or no:
-// the server is never asked for the key itself.
-test("GET /api/setup says whether the server has an OpenAI key, and nothing more", async () => {
+test("GET /api/setup says only whether there is a key", async () => {
   await withApp({ keySet: false }, async (get) => {
     assert.deepEqual(await (await get("/api/setup")).json(), { key: false });
   });

@@ -54,7 +54,7 @@ test("returns the heading path of each chunk when the note has headings", async 
   assert.equal(chunk.heading, "Bread > Starter");
 });
 
-test("the heading path counts when matching, but the text sent to the model stays unchanged", async () => {
+test("heading path counts for matching, not in the sent text", async () => {
   const para = (word) => `${word} `.repeat(90).trim();
   const text = `# Bread\n\n## Starter\n\n${para("flour")}\n\n${para("water")}\n\n${para("salt")}`;
   const index = await buildIndex(
@@ -71,7 +71,7 @@ test("the heading path counts when matching, but the text sent to the model stay
   assert.equal(later.heading, "Bread > Starter");
 });
 
-test("the same text in two notes is sent once, so a copy does not use up the budget", async () => {
+test("same text in two notes is sent once", async () => {
   const text = "Feed the sourdough starter and bake the loaf.";
   const index = await buildIndex(
     [
@@ -86,8 +86,6 @@ test("the same text in two notes is sent once, so a copy does not use up the bud
   assert.equal(chunks.length, 2);
 });
 
-// Vectors are chosen so the cosine order is known: the question points along
-// the first axis.
 function fixedEmbeddings(vectors) {
   return {
     embedQuery: async () => [1, 0],
@@ -95,7 +93,7 @@ function fixedEmbeddings(vectors) {
   };
 }
 
-test("a chunk with the question's own words moves ahead of a slightly closer one", async () => {
+test("a chunk with the question's words moves ahead", async () => {
   const exact = "Router password is on the sticker.";
   const close = "Network notes and other words.";
   const index = await buildIndex(
@@ -131,7 +129,7 @@ test("a chunk outside the closest k can come in on its words", async () => {
   assert.equal(first.source, "n3.md");
 });
 
-test("one note gives at most three chunks, so a long note does not crowd out the rest", async () => {
+test("one note gives at most three chunks", async () => {
   const long = Array.from({ length: 5 }, (_, i) => `trip part${i} ${"x".repeat(700)}`).join("\n\n");
   const index = await buildIndex(
     [

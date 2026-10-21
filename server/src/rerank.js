@@ -4,9 +4,6 @@ const STOPWORDS = new Set(
 
 const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
-// Embeddings blur exact names and codes, so retrieval also counts how many of
-// the question's own words a chunk contains. Words of two letters or fewer and
-// common ones carry nothing to match on.
 export function queryTerms(query) {
   return [...new Set(words(query).filter((w) => w.length > 2 && !STOPWORDS.has(w)))];
 }
@@ -20,9 +17,6 @@ export function lexicalScore(terms, text) {
 const NEAR_DUPLICATE = 0.9;
 const MIN_WORDS = 8;
 
-// Two copies of a note that differ by an edit or two should not each take a
-// place in the prompt. Short texts are never merged, and neither are texts that
-// differ in a word with a digit: "May 12" and "May 13" are different facts.
 export function nearDuplicate(a, b) {
   const [x, y] = [new Set(words(a)), new Set(words(b))];
   if (x.size < MIN_WORDS || y.size < MIN_WORDS) return false;

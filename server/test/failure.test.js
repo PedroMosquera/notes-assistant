@@ -43,7 +43,7 @@ test("gives a fixed message per code and never the provider's text", () => {
   assert.equal(messages.size, 4);
 });
 
-test("langchain keeps the provider status and network code on the error it throws", async () => {
+test("langchain keeps the provider status and network code", async () => {
   const seen = {};
   for (const status of [401, 429, 503]) {
     await withFakeOpenAI(
@@ -85,7 +85,7 @@ test("tells an account out of credit apart from a rate limit", async () => {
   assert.doesNotMatch(describeFailure(withStatus(429)).error, /credit/);
 });
 
-test("gives up on a provider that stops answering and reports it as unavailable", { timeout: 5000 }, async () => {
+test("gives up on a silent provider and reports it unavailable", { timeout: 5000 }, async () => {
   await withFakeOpenAI(
     () => {},
     async (configuration) => {

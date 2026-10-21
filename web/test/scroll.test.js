@@ -16,7 +16,7 @@ test("a page shorter than the window is always at the bottom", () => {
   assert.equal(isNearBottom({ scrollY: 0, innerHeight: 800, scrollHeight: 300 }), true);
 });
 
-test("following a reply scrolls to the very bottom, so the sticky form does not cover its last lines", () => {
+test("following a reply scrolls to the very bottom", () => {
   const calls = [];
   const env = { document: { documentElement: { scrollHeight: 5000 } }, scrollTo: (options) => calls.push(options) };
   scrollToBottom(env);

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { keyAction, keyboardHint, replyButtonName, saveNotice } from "../src/hints.js";
 
-test("hints at Enter and Shift+Enter when idle, and at Escape while a reply streams", () => {
+test("hints at Enter when idle and at Escape while streaming", () => {
   assert.equal(keyboardHint("idle"), "Enter sends. Shift+Enter starts a new line.");
   assert.equal(keyboardHint("error"), "Enter sends. Shift+Enter starts a new line.");
   assert.equal(keyboardHint("loading"), "Escape stops the reply.");
@@ -21,7 +21,7 @@ test("Enter that confirms an input method composition does not send", () => {
   assert.equal(keyAction(key("Enter", { isComposing: true }), "idle"), null);
 });
 
-test("Escape that cancels an input method composition does not stop the reply", () => {
+test("Escape in an IME composition does not stop the reply", () => {
   assert.equal(keyAction(key("Escape", { isComposing: true }), "loading"), null);
 });
 
@@ -38,15 +38,12 @@ test("the shown hint names only keys that do something in that state", () => {
   }
 });
 
-test("warns that the latest changes are lost on close when the browser would not store them", () => {
-  // A failed save leaves the copy saved before it, which comes back on reload.
+test("warns that changes are lost on close if storage fails", () => {
   assert.equal(saveNotice({ failed: true, hasMessages: true }), "The latest changes could not be saved in this browser, so closing the page loses them.");
   assert.equal(saveNotice({ failed: true, hasMessages: false }), null);
   assert.equal(saveNotice({ failed: false, hasMessages: true }), null);
 });
 
-// Every reply has a Copy button, so a screen reader listing the buttons needs
-// to tell them apart. The name starts with the visible text.
 test("the copy buttons of each reply are named after the reply's number", () => {
   const messages = [
     { role: "user", content: "a" },

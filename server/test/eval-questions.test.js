@@ -8,8 +8,7 @@ import { loadNotes } from "../src/notes.js";
 const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url));
 const questions = JSON.parse(await readFile(new URL("../eval/questions.json", import.meta.url), "utf8"));
 
-// A typo in a note name would score as a retrieval miss forever.
-test("every evaluation question expects a note, and a section, that the sample notes have", async () => {
+test("every evaluation question expects a real note and section", async () => {
   const docs = await chunkNotes(await loadNotes(sampleNotes));
   const sources = new Set(docs.map((d) => d.metadata.source));
   const sections = new Set(docs.map((d) => `${d.metadata.source}\0${d.metadata.heading}`));
@@ -28,7 +27,6 @@ test("evaluation questions are written out and asked once", () => {
   assert.equal(new Set(questions.map((q) => q.question.toLowerCase())).size, questions.length);
 });
 
-// A note asked about only once or twice moves the scores by luck.
 test("every sample note is the expected answer of at least five questions", async () => {
   const notes = await loadNotes(sampleNotes);
   const asked = (source) => questions.filter((q) => q.expect.some((e) => e.source === source)).length;

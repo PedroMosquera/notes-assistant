@@ -8,7 +8,7 @@ const notes = [
   { source: "reading.md", text: "Books" },
 ];
 
-test("keeps citations of notes the model was given, with the section it was shown", () => {
+test("keeps citations of given notes with their section", () => {
   const result = verifyCitations(
     [
       { source: "lisbon-trip.md", section: "Trip > Flights" },
@@ -43,12 +43,12 @@ test("accepts a note the model read in full under the name it was shown", () => 
   assert.deepEqual(result, { citations: [{ source: "garden_.md" }], dropped: 0 });
 });
 
-test("a note that was both retrieved and read keeps the sections it was shown", () => {
+test("a note retrieved and read keeps its shown sections", () => {
   const result = verifyCitations([{ source: "lisbon-trip.md", section: "Trip > Hotel" }], { notes, read: ["lisbon-trip.md"] });
   assert.deepEqual(result.citations, [{ source: "lisbon-trip.md", section: "Trip > Hotel" }]);
 });
 
-test("compares names as the model saw them, escaped, and never returns a raw one", () => {
+test("compares escaped names and never returns a raw one", () => {
   const odd = [{ source: 'a"b.md', text: "x", heading: 'Say "hi"' }];
   assert.deepEqual(verifyCitations([{ source: 'a"b.md', section: null }], { notes: odd }), { citations: [], dropped: 1 });
   assert.deepEqual(verifyCitations([{ source: "a_b.md", section: "Say _hi_" }], { notes: odd }).citations, [

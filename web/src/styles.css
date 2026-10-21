@@ -209,8 +209,6 @@ h1 {
   color: var(--muted);
 }
 
-/* What the answer cites is a claim about it, so it reads in the text colour,
-   unlike the muted list of notes that were only looked at. */
 .cited {
   display: block;
   margin-top: 0.2rem;

@@ -15,10 +15,6 @@ process.env.OPENAI_API_KEY = "test-key";
 
 const sampleNotes = fileURLToPath(new URL("../../sample-notes", import.meta.url));
 
-// Real app, real retrieval and the real streamModel, with only the embeddings
-// and the OpenAI endpoint replaced. Returns what the model was sent and what
-// the browser would receive.
-// With notes the model is asked for the JSON answer format.
 const replyOk = (requests, res) => {
   (requests.at(-1).response_format ? sseAnswer : sse)(res, ["ok"]);
   res.end("data: [DONE]\n\n");
@@ -26,8 +22,6 @@ const replyOk = (requests, res) => {
 
 async function ask(notesDir, question, respond = replyOk, { onlySearch } = {}) {
   const loaded = await loadKnowledge(notesDir, new WordEmbeddings());
-  // onlySearch keeps the search results to one note, so a test can tell the
-  // notes that were searched from those that were only read.
   const knowledge = onlySearch
     ? { ...loaded, search: async (q) => (await loaded.search(q)).filter((n) => n.source === onlySearch) }
     : loaded;
@@ -68,7 +62,7 @@ async function ask(notesDir, question, respond = replyOk, { onlySearch } = {}) {
   return { sentToModel, events, requests };
 }
 
-test("a question about a note reaches the model with that note and names it as a source", async () => {
+test("a note question reaches the model with the note as a source", async () => {
   const { sentToModel, events } = await ask(sampleNotes, "When do we fly to Lisbon?");
   assert.deepEqual(events.map((e) => e.event), ["sources", "token", "citations", "done"]);
   assert.equal(events[0].data.sources[0], "lisbon-trip.md");
@@ -78,7 +72,7 @@ test("a question about a note reaches the model with that note and names it as a
   assert.deepEqual(sentToModel[1], { role: "user", content: "When do we fly to Lisbon?" });
 });
 
-test("a note that tries to give instructions stays inside one escaped note block", async () => {
+test("a note with instructions stays in one escaped block", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "notes-"));
   try {
     await fs.writeFile(
@@ -96,7 +90,7 @@ test("a note that tries to give instructions stays inside one escaped note block
   }
 });
 
-test("the model reads a whole note: the browser gets sources, reading, tokens and the note reaches the model", async () => {
+test("a full note read sends sources, reading and tokens", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"lisbon-trip.md"}']);
     const citations = [
@@ -119,7 +113,7 @@ test("the model reads a whole note: the browser gets sources, reading, tokens an
   assert.match(note.content, /Flights: out on Friday 12 May/);
 });
 
-test("a note whose path has quotes and angle brackets can be read under the name the model sees", async () => {
+test("a note path with quotes and angle brackets can be read", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "notes-"));
   try {
     await fs.writeFile(path.join(dir, 'trip "<plan>".md'), "# Trip\n\nThe ferry leaves at nine.");
@@ -141,7 +135,7 @@ test("a note whose path has quotes and angle brackets can be read under the name
   }
 });
 
-test("a note the model read in full can be cited even though the search did not return it, and only while it was read", async () => {
+test("a note read in full can be cited, only while it was read", async () => {
   const { events } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"sourdough.md"}']);
     sseAnswer(res, ["Tuesday."], {
@@ -156,7 +150,7 @@ test("a note the model read in full can be cited even though the search did not 
   assert.deepEqual(events.find((e) => e.event === "citations").data, { citations: [{ source: "sourdough.md" }] });
 });
 
-test("a read_note call for a file outside the notes folder leaks nothing and sends no reading event", async () => {
+test("read_note outside the notes folder leaks nothing", async () => {
   const { events, requests } = await ask(sampleNotes, "When do we fly back from Lisbon?", (seen, res) => {
     if (seen.length === 1) return sseToolCall(res, "read_note", ['{"source":"../package.json"}']);
     sseAnswer(res, ["I could not read that."]);
@@ -167,7 +161,7 @@ test("a read_note call for a file outside the notes folder leaks nothing and sen
   assert.ok(!answer.includes("notes-chat") && !answer.includes("workspaces"));
 });
 
-test("a chat started while the notes index has no notes, and one after it does", async () => {
+test("chat works while the notes index is still building and once it is ready", async () => {
   let finish;
   const embeddings = new WordEmbeddings();
   const gate = new Promise((r) => (finish = r));

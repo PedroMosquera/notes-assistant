@@ -1,10 +1,5 @@
 import { escapeAttribute, escapeSection } from "./prompt.js";
 
-// The model's citations are its own words, so only notes it was really given
-// in this request (the retrieved excerpts and the notes it read in full) are
-// kept, under the escaped names it was shown. A section stays only if the
-// model was shown that section of that note. Returns { citations, dropped },
-// dropped being how many cited notes it was never given.
 export function verifyCitations(cited, { notes = [], read = [] }) {
   const sections = new Map();
   for (const n of notes) {

@@ -1,6 +1,3 @@
-// Strict mode needs every property required and no others, so a citation
-// without a section says null. The model writes the keys in schema order,
-// which is what lets the answer stream before the citations arrive.
 export const ANSWER_FORMAT = {
   type: "json_schema",
   json_schema: {
@@ -29,8 +26,6 @@ export const ANSWER_FORMAT = {
   },
 };
 
-// The model's JSON as { answer, citations: [{ source, section }] }. A reply
-// cut off at the token limit does not parse, so it has no citations.
 export function parseAnswer(text) {
   let parsed;
   try {
@@ -49,7 +44,6 @@ export function parseAnswer(text) {
 const ESCAPES = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
 const SPACE = /\s/;
 
-// Index of the quote that ends the string starting at start, or -1.
 function stringEnd(json, start) {
   for (let i = start + 1; i < json.length; i += 1) {
     if (json[i] === "\\") i += 1;
@@ -63,9 +57,6 @@ function skipSpace(json, i) {
   return i;
 }
 
-// Decodes the string from start up to its closing quote or the end of what has
-// arrived. An escape or a surrogate pair that is not all there yet is left for
-// the next call, so the result only ever grows.
 function decodedPrefix(json, start) {
   let out = "";
   for (let i = start; i < json.length && json[i] !== '"'; ) {
@@ -87,8 +78,6 @@ function decodedPrefix(json, start) {
   return /[\ud800-\udbff]$/.test(out) ? out.slice(0, -1) : out;
 }
 
-// The text of the top level "answer" field of a JSON object that is still
-// arriving, so far as it has arrived.
 export function partialAnswer(json) {
   let depth = 0;
   for (let i = 0; i < json.length; i += 1) {

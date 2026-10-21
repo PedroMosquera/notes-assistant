@@ -9,7 +9,7 @@ test("the title is the first question", () => {
   assert.equal(titleFrom([user("When do we fly to Lisbon?"), assistant("Friday."), user("And back?")]), "When do we fly to Lisbon?");
 });
 
-test("whitespace in the question is collapsed, so a pasted block reads as one line", () => {
+test("whitespace in the question is collapsed", () => {
   assert.equal(titleFrom([user("  When   do we\n\nfly\tback? ")]), "When do we fly back?");
 });
 
@@ -44,7 +44,7 @@ test("starts with one empty conversation that is the active one", () => {
   assert.equal(activeConversation(state).id, "a");
 });
 
-test("saving messages titles the active conversation, stamps it and puts it first", () => {
+test("saving messages titles, stamps and fronts the active one", () => {
   let state = emptyState("a", 1);
   state = setMessages(state, [user("first question")], 2);
   state = startConversation(state, "b", 3);
@@ -56,7 +56,7 @@ test("saving messages titles the active conversation, stamps it and puts it firs
   assert.equal(state.activeId, "a");
 });
 
-test("a new conversation goes first and becomes active, unless the active one is still empty", () => {
+test("a new conversation goes first unless the active one is empty", () => {
   let state = emptyState("a", 1);
   assert.equal(startConversation(state, "b", 2), state);
   state = setMessages(state, [user("q")], 3);
@@ -65,7 +65,7 @@ test("a new conversation goes first and becomes active, unless the active one is
   assert.deepEqual(activeConversation(state).messages, []);
 });
 
-test("selecting switches the active conversation, and an unknown id changes nothing", () => {
+test("selecting switches the active one, an unknown id does nothing", () => {
   let state = setMessages(emptyState("a", 1), [user("q")], 2);
   state = startConversation(state, "b", 3);
   state = setMessages(state, [user("r")], 4);
@@ -87,7 +87,7 @@ test("deleting a conversation that is not active keeps the active one", () => {
   assert.deepEqual([ids(kept), kept.activeId], [["c", "a"], "a"]);
 });
 
-test("deleting the active conversation activates the newest of the rest, or starts an empty one", () => {
+test("deleting the active one activates the newest or starts a blank", () => {
   let state = setMessages(emptyState("a", 1), [user("q")], 2);
   state = startConversation(state, "b", 3);
   state = setMessages(state, [user("r")], 4);
@@ -99,8 +99,7 @@ test("deleting the active conversation activates the newest of the rest, or star
   assert.equal(deleteConversation(state, "nope", "x", 8), state);
 });
 
-// Another tab that still has a deleted conversation must not save it back.
-test("deleting remembers the id and the time, newest first, and the other reducers keep that list", () => {
+test("deleting records the id and time, and other reducers keep them", () => {
   let state = setMessages(emptyState("a", 1), [user("q")], 2);
   state = setMessages(startConversation(state, "b", 3), [user("r")], 4);
   state = setMessages(startConversation(state, "c", 5), [user("s")], 6);
@@ -146,7 +145,7 @@ test("keeps at most twenty conversations by dropping the oldest", () => {
   assert.ok(ids(over).includes("c1"));
 });
 
-test("drops the oldest conversations when the stored text passes the size cap, never the active one", () => {
+test("drops the oldest over the size cap, never the active one", () => {
   const big = "x".repeat(MAX_STORED_CHARS / 4);
   let state = emptyState("a", 1);
   for (const [i, id] of ["a", "b", "c", "d"].entries()) {
@@ -201,7 +200,7 @@ function withCrypto(value, fn) {
   }
 }
 
-test("the id comes from crypto.randomUUID where there is one, and is still made where there is not", () => {
+test("ids use randomUUID when it exists and work without it", () => {
   withCrypto({ randomUUID: () => "uuid-1" }, () => assert.equal(newConversationId(), "uuid-1"));
   withCrypto({}, () => assert.notEqual(newConversationId(), newConversationId()));
   withCrypto(undefined, () => assert.notEqual(newConversationId(), newConversationId()));
@@ -210,7 +209,7 @@ test("the id comes from crypto.randomUUID where there is one, and is still made 
 const conv = (id, text, updatedAt, n = 1) => ({ id, title: text, messages: Array.from({ length: n }, (_, i) => (i % 2 ? assistant(text) : user(text))), updatedAt });
 const merge = (mine, theirs, keepActive = false) => mergeLibraries(mine, theirs, { newId: () => "blank", now: 50, keepActive });
 
-test("each conversation comes from the tab that changed it last, newest first", () => {
+test("merge takes each conversation from the tab that changed it last", () => {
   const mine = { activeId: "a", items: [conv("b", "mine b", 4), conv("a", "mine a", 2)], deleted: [] };
   const theirs = { activeId: "c", items: [conv("a", "their a", 5), conv("c", "their c", 3)], deleted: [] };
   const merged = merge(mine, theirs);
@@ -218,8 +217,6 @@ test("each conversation comes from the tab that changed it last, newest first", 
   assert.equal(merged.activeId, "a");
 });
 
-// Tabs A and B both had X. A added two turns to X and started Z. B, still
-// with its old copy of X, must take A's X and not write the old one back.
 test("a stale copy of the open conversation gives way to the newer one", () => {
   const b = { activeId: "x", items: [conv("x", "x", 1, 2)], deleted: [] };
   const stored = { activeId: "z", items: [conv("z", "z", 3), conv("x", "x", 2, 4)], deleted: [] };
@@ -228,7 +225,7 @@ test("a stale copy of the open conversation gives way to the newer one", () => {
   assert.deepEqual(ids(merged), ["z", "x"]);
 });
 
-test("a deletion in either tab removes a conversation not changed since, and the deletions are kept", () => {
+test("a deletion in either tab removes an unchanged conversation", () => {
   const mine = { activeId: "a", items: [conv("a", "a", 9), conv("b", "b", 4), conv("c", "c", 6), conv("e", "e", 5)], deleted: [{ id: "d", at: 2 }] };
   const theirs = { activeId: "a", items: [conv("a", "a", 9)], deleted: [{ id: "b", at: 5 }, { id: "c", at: 5 }, { id: "e", at: 5 }, { id: "d", at: 1 }] };
   const merged = merge(mine, theirs);
@@ -236,7 +233,7 @@ test("a deletion in either tab removes a conversation not changed since, and the
   assert.deepEqual(merged.deleted, [{ id: "b", at: 5 }, { id: "c", at: 5 }, { id: "e", at: 5 }, { id: "d", at: 2 }]);
 });
 
-test("an open conversation deleted in another tab makes way for a blank one, unless it must be kept", () => {
+test("a conversation deleted elsewhere is replaced by a blank one", () => {
   const mine = { activeId: "a", items: [conv("a", "a", 3), conv("b", "b", 2)], deleted: [] };
   const theirs = { activeId: "b", items: [conv("b", "b", 2), conv("a", "newer a", 4)], deleted: [{ id: "a", at: 5 }] };
   const merged = merge(mine, theirs);
@@ -248,7 +245,7 @@ test("an open conversation deleted in another tab makes way for a blank one, unl
   assert.equal(activeConversation(merge(mine, { ...theirs, deleted: [] }, true)), mine.items[0]);
 });
 
-test("a blank conversation from the other tab is not taken, a tie keeps mine, and nothing changed gives the same state back", () => {
+test("merge skips blanks, keeps mine on a tie, returns same state", () => {
   const mine = { activeId: "a", items: [conv("a", "mine", 2)], deleted: [] };
   const theirs = { activeId: "z", items: [{ id: "z", title: "New conversation", messages: [], updatedAt: 3 }, conv("a", "theirs", 2)], deleted: [] };
   assert.equal(merge(mine, theirs), mine);
@@ -257,7 +254,7 @@ test("a blank conversation from the other tab is not taken, a tie keeps mine, an
   assert.equal(merge(older, { activeId: "a", items: [] }).items[0], older.items[0]);
 });
 
-test("a conversation deleted again after it came back is remembered once, at the later time", () => {
+test("a conversation deleted twice is recorded once, at the later time", () => {
   let state = setMessages(emptyState("a", 1), [user("q")], 2);
   state = setMessages(startConversation(state, "b", 3), [user("r")], 4);
   state = deleteConversation(state, "a", "x", 5);

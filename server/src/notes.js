@@ -2,15 +2,9 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 
 const MAX_NOTE_BYTES = 1024 * 1024;
-// Every note is sent to the embeddings API, which is billed, so a folder chosen
-// by mistake (a home directory, a repository) must not be indexed whole.
 const MAX_NOTES = 1000;
 const MAX_TOTAL_CHARS = 2_000_000;
 
-// Symlinks are skipped, so a link cannot pull in files from outside dir.
-// Returns [{ source, text }] for every markdown file under dir, with source
-// relative to dir, sorted by code unit so the order depends on neither the
-// directory nor the locale.
 export async function loadNotes(dir, { maxNotes = MAX_NOTES, maxChars = MAX_TOTAL_CHARS } = {}) {
   const notes = [];
   let chars = 0;

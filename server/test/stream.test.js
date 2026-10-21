@@ -28,7 +28,7 @@ test("delivers each request's tokens only to its own caller", async () => {
   );
 });
 
-test("delivers every token before the reply ends, even with langchain callbacks set to run in the background", async () => {
+test("delivers every token with background callbacks on", async () => {
   process.env.LANGCHAIN_CALLBACKS_BACKGROUND = "true";
   try {
     await withFakeOpenAI(
@@ -114,7 +114,7 @@ test("puts the retrieved notes in the system message, not in a user message", as
   assert.deepEqual(sent[1], ["user", "when do we fly?"]);
 });
 
-test("requests the pinned gpt-4o-mini-2024-07-18 snapshot with streaming on and a capped reply length", async () => {
+test("requests the pinned model with streaming and a token cap", async () => {
   let body;
   await withFakeOpenAI(
     (b, res) => {
@@ -139,7 +139,7 @@ const numbered = new Map(Array.from({ length: 8 }, (_, i) => [`n${i}.md`, `Note 
 const readNumbered = (source) => numbered.get(source);
 const args = (i) => `{"source":"n${i}.md"}`;
 
-test("offers read_note, runs the call the model makes and sends the result back", async () => {
+test("offers read_note, runs the call and sends the result back", async () => {
   const requests = [];
   await withFakeOpenAI(
     (body, res) => {
@@ -240,7 +240,7 @@ for (const [label, args] of [
   });
 }
 
-test("echoes every call the model made, one that is not JSON with empty arguments, and langchain warns about nothing", async (t) => {
+test("echoes every call, bad JSON as empty arguments, no warnings", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
   const requests = [];
   await withFakeOpenAI(
@@ -268,7 +268,7 @@ test("echoes every call the model made, one that is not JSON with empty argument
   assert.equal(warn.mock.callCount(), 0, warn.mock.calls.map((c) => c.arguments.join(" ")).join("|"));
 });
 
-test("lets the model read again after a read, up to three tool rounds, and then asks for the answer without tools", async () => {
+test("allows three tool rounds, then asks for the answer without tools", async () => {
   const requests = [];
   const read = [];
   await withFakeOpenAI(
@@ -294,7 +294,7 @@ test("lets the model read again after a read, up to three tool rounds, and then 
   assert.equal(read.length, 3);
 });
 
-test("stops running calls after five in one request and answers the rest as not run", async () => {
+test("stops running calls after five in one request", async () => {
   const requests = [];
   const read = [];
   await withFakeOpenAI(
@@ -342,7 +342,7 @@ test("stops offering read_note once five calls have run in the request", async (
   assert.deepEqual(requests.map((r) => Boolean(r.tools)), [true, true, false]);
 });
 
-test("keeps text written before a tool call apart from the answer that follows it", async () => {
+test("keeps text before a tool call apart from the answer", async () => {
   const tokens = [];
   await withFakeOpenAI(
     (body, res) => {
@@ -359,7 +359,7 @@ test("keeps text written before a tool call apart from the answer that follows i
   assert.equal(tokens.length, 4, "the separator is not a token of its own, so the chat log counts only the model's");
 });
 
-test("fails for lack of text when only the words before a tool call came, not the answer", async () => {
+test("fails with no text when only pre-tool words came", async () => {
   await withFakeOpenAI(
     (body, res) => {
       if (body.messages.at(-1).role === "user") return sseToolCalls(res, [{ id: "c1", name: "read_note", pieces: [args(1)] }], { text: ["Let me check."] });
@@ -407,7 +407,7 @@ test("does not offer read_note when there is no way to read a note", async () =>
   assert.doesNotMatch(body.messages[0].content, /read_note/);
 });
 
-test("waits for onRead before the model's answer is requested, so the reading status comes first", async () => {
+test("waits for onRead before requesting the answer", async () => {
   const order = [];
   let requests = 0;
   await withFakeOpenAI(
@@ -453,7 +453,7 @@ test("stops the provider request when the caller aborts", { timeout: 5000 }, asy
   );
 });
 
-test("does not make the follow-up request when the caller aborts while the note is read", { timeout: 5000 }, async () => {
+test("no follow-up request when the caller aborts mid read", { timeout: 5000 }, async () => {
   const controller = new AbortController();
   let requests = 0;
   await withFakeOpenAI(
@@ -490,7 +490,7 @@ test("fails instead of finishing quietly when the model sends no text", async ()
   );
 });
 
-test("a call to a tool that does not exist is answered without echoing the invented name", async () => {
+test("unknown tool call is answered without echoing its name", async () => {
   const requests = [];
   await withFakeOpenAI(
     (body, res) => {
@@ -524,7 +524,7 @@ test("gives up on a provider that stalls after the first chunk", { timeout: 5000
   );
 });
 
-test("one deadline covers both rounds of a tool call, not each round on its own", { timeout: 5000 }, async () => {
+test("one deadline covers both rounds of a tool call", { timeout: 5000 }, async () => {
   let requests = 0;
   await withFakeOpenAI(
     async (_body, res) => {
@@ -603,7 +603,7 @@ test("makes no provider request when the caller has already gone", async () => {
   assert.equal(requests, 0);
 });
 
-test("does not retry a rate limited provider request, since a retry waits and may be billed", { timeout: 5000 }, async () => {
+test("does not retry a rate limited provider request", { timeout: 5000 }, async () => {
   let requests = 0;
   await withFakeOpenAI(
     (_body, res) => {
@@ -618,7 +618,7 @@ test("does not retry a rate limited provider request, since a retry waits and ma
   assert.equal(requests, 1);
 });
 
-test("answers every call of a reply that asks for two notes at once, each under its own id", async () => {
+test("answers both calls when two notes are asked at once", async () => {
   const wholeTwo = new Map([...wholeNotes, ["reading.md", "Next: a book about bread."]]);
   const requests = [];
   const read = [];
@@ -715,7 +715,7 @@ test("does not send the same note twice in one request", async () => {
   assert.ok(results.slice(1).every((m) => /already read/.test(m.content)));
 });
 
-test("ignores a tool call in the reply to a request that offered no tools, and fails for lack of text", async () => {
+test("ignores a tool call when no tools were offered", async () => {
   const requests = [];
   const read = [];
   await withFakeOpenAI(
@@ -760,7 +760,7 @@ test("reports the billed tokens of each round through onUsage", async () => {
   assert.deepEqual(usage, [{ input: 900, output: 20 }, { input: 1500, output: 40 }]);
 });
 
-test("with notes, asks for the JSON answer format, streams only the answer text and returns the citations", async () => {
+test("with notes, streams only the JSON answer text", async () => {
   const requests = [];
   let result;
   const tokens = [];
@@ -779,7 +779,7 @@ test("with notes, asks for the JSON answer format, streams only the answer text 
   assert.deepEqual(result, { cut: false, citations: [{ source: "lisbon-trip.md", section: null }] });
 });
 
-test("without notes the reply is plain text with no answer format and no citations", async () => {
+test("without notes the reply is plain text, no citations", async () => {
   let body;
   let result;
   await withFakeOpenAI(
@@ -796,7 +796,7 @@ test("without notes the reply is plain text with no answer format and no citatio
   assert.deepEqual(result, { cut: false });
 });
 
-test("asks for the answer format again after a tool round and returns citations of the final reply", async () => {
+test("asks for the answer format again after a tool round", async () => {
   const requests = [];
   let result;
   await withFakeOpenAI(
@@ -814,7 +814,7 @@ test("asks for the answer format again after a tool round and returns citations 
   assert.deepEqual(result.citations, [{ source: "lisbon-trip.md", section: null }]);
 });
 
-test("a JSON answer cut at the length limit keeps its text and has no citations", async () => {
+test("a JSON answer cut at the limit keeps its text", async () => {
   let result;
   const tokens = [];
   await withFakeOpenAI(
@@ -830,7 +830,7 @@ test("a JSON answer cut at the length limit keeps its text and has no citations"
   assert.deepEqual(result, { cut: true, citations: [] });
 });
 
-test("streams a refusal of the JSON answer as the reply text, with no citations", async () => {
+test("streams a JSON answer refusal as the reply text", async () => {
   const tokens = [];
   let result;
   await withFakeOpenAI(
@@ -863,20 +863,20 @@ async function answerFrom(pieces) {
   return { tokens, result, error };
 }
 
-test("an answer whose key is written with an escape is still shown, from the parsed reply", async () => {
+test("an escaped answer key is still shown", async () => {
   const { tokens, result, error } = await answerFrom(['{"\\u0061nswer":"Back on', ' Tuesday.","citations":[]}']);
   assert.equal(error, undefined);
   assert.equal(tokens.join(""), "Back on Tuesday.");
   assert.deepEqual(result, { cut: false, citations: [] });
 });
 
-test("the rest of the parsed answer is added when the reader showed only part of it", async () => {
+test("the rest of the parsed answer is added after a partial read", async () => {
   const { tokens, error } = await answerFrom(['{"answer":"Back on ', 'Tuesday","answer":"Back on Tuesday, late.","citations":[]}']);
   assert.equal(error, undefined);
   assert.equal(tokens.join(""), "Back on Tuesday, late.");
 });
 
-test("a reply whose shown text is not the answer it parses to fails instead of citing the wrong text", async () => {
+test("fails when shown text differs from the parsed answer", async () => {
   const { tokens, error } = await answerFrom(['{"answer":"First draft.","answer":"Final answer.","citations":[]}']);
   assert.equal(tokens.join(""), "First draft.");
   assert.match(error?.message ?? "", /could not be read/);

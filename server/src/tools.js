@@ -15,9 +15,6 @@ export const READ_NOTE = {
   },
 };
 
-// Runs a read_note call. The model's arguments are untrusted, so every failure
-// becomes a short message for the model instead of an exception, plus a reason
-// for the server log (never the arguments themselves).
 export function readNoteCall(rawArgs, readNote) {
   let args;
   try {

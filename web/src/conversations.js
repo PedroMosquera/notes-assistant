@@ -1,12 +1,8 @@
 export const MAX_CONVERSATIONS = 20;
-// Characters of message text across all conversations. The browser keeps a few
-// megabytes per site in all, and it is not the only thing there.
 export const MAX_STORED_CHARS = 1_000_000;
 export const UNTITLED = "New conversation";
 const MAX_TITLE = 40;
 
-// The first question, on one line and cut at a word. Whole characters are
-// counted by code point, so an emoji is not split.
 export function titleFrom(messages) {
   const first = messages.find((m) => m.role === "user" && m.content.trim());
   if (!first) return UNTITLED;
@@ -17,21 +13,15 @@ export function titleFrom(messages) {
   return `${atWord > 0 ? head.slice(0, atWord) : head}...`;
 }
 
-// The saved conversations, newest first, as { activeId, items: [{ id, title,
-// messages, updatedAt }] }. The reducers take the new id and the time from the
-// caller so they stay pure.
 export const emptyState = (id, now) => ({ activeId: id, items: [{ id, title: UNTITLED, messages: [], updatedAt: now }] });
 
 export const activeConversation = (state) => state.items.find((c) => c.id === state.activeId);
 
-// Replaces the messages of the active conversation. It is titled after its
-// first question and moves to the front.
 export function setMessages(state, messages, now) {
   const active = { ...activeConversation(state), messages, title: titleFrom(messages), updatedAt: now };
   return bound({ ...state, items: [active, ...state.items.filter((c) => c.id !== active.id)] });
 }
 
-// An empty conversation is reused rather than stacking up blank ones.
 export function startConversation(state, id, now) {
   if (activeConversation(state).messages.length === 0) return state;
   return bound({ ...state, activeId: id, items: [{ id, title: UNTITLED, messages: [], updatedAt: now }, ...state.items] });
@@ -43,8 +33,6 @@ export function selectConversation(state, id) {
 
 export const MAX_DELETED = 100;
 
-// A deleted conversation is remembered as { id, at }, newest first, so that a
-// tab that still has it does not save it back.
 export function deleteConversation(state, id, newId, now) {
   if (!state.items.some((c) => c.id === id)) return state;
   const deleted = [{ id, at: now }, ...(state.deleted ?? []).filter((d) => d.id !== id)].slice(0, MAX_DELETED);
@@ -55,8 +43,6 @@ export function deleteConversation(state, id, newId, now) {
 
 const textSize = (c) => c.messages.reduce((n, m) => n + m.content.length, 0);
 
-// Drops empty conversations that are not active, then the oldest ones until
-// there are few enough and they are small enough. The active one always stays.
 function bound(state) {
   const items = state.items.filter((c) => c.id === state.activeId || c.messages.length > 0);
   let total = items.reduce((n, c) => n + textSize(c), 0);
@@ -68,15 +54,9 @@ function bound(state) {
   return { ...state, items };
 }
 
-// randomUUID exists only on secure pages, and localhost is the one this app
-// runs on, but a page opened some other way must not fail for it.
+// randomUUID only exists on secure pages
 export const newConversationId = () => globalThis.crypto?.randomUUID?.() ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
-// Joins this tab's conversations with the ones another tab saved. Each one
-// comes from whichever side changed it last (a tie keeps this tab's), and one
-// deleted on either side after its last change is left out. keepActive leaves
-// the open conversation exactly as it is, for while a reply arrives in it.
-// When nothing changes, the same state is returned.
 export function mergeLibraries(mine, theirs, { newId, now, keepActive = false }) {
   const deletedAt = new Map();
   for (const d of [...(mine.deleted ?? []), ...(theirs.deleted ?? [])]) deletedAt.set(d.id, Math.max(deletedAt.get(d.id) ?? -Infinity, d.at));
